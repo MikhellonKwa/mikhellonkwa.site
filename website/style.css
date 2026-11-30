@@ -300,6 +300,13 @@ body.maint { display: grid; place-items: center; min-height: 100vh; padding: 24p
 .ba-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
 .ba:focus-within .ba-knob { outline: 2px solid #fff; outline-offset: 3px; }
 
+/* ---------- Efek kursor "milk trail" ---------- */
+#cursor-trail {
+  position: fixed; inset: 0; width: 100vw; height: 100vh;
+  pointer-events: none; z-index: 9999;
+  filter: url(#trail-goo); mix-blend-mode: difference;
+}
+
 /* ---------- Animasi masuk (halus) ---------- */
 .reveal { opacity: 0; transform: translateY(12px); transition: opacity .4s var(--ease), transform .4s var(--ease); }
 .reveal.in { opacity: 1; transform: none; }

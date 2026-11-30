@@ -497,6 +497,35 @@ function showDashboard(session) {
 }
 
 // Maintenance switch: saved the moment it's clicked.
+// Cursor effect switch ("milk trail"): saved the moment it's clicked.
+function cursorCard(profile) {
+  const toggle = h("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": "Cursor effect" });
+  toggle.checked = profile.cursor_effect !== false;
+  const status = h("span", { class: "status" });
+  const state = h("p", { class: "maint-state" });
+  const paint = () => {
+    state.textContent = toggle.checked
+      ? "ON: a white “milk” trail follows the mouse on desktop. Off automatically on phones and for visitors who prefer reduced motion."
+      : "Off: no cursor effect.";
+  };
+  toggle.addEventListener("change", async () => {
+    toggle.disabled = true;
+    status.textContent = "Saving…";
+    const res = await sb.from("profile").update({ cursor_effect: toggle.checked }).eq("id", 1).select();
+    if (res.error || !res.data?.length) {
+      status.textContent = "Couldn't save: " + (res.error?.message || "not allowed");
+      toggle.checked = !toggle.checked;
+    } else status.textContent = toggle.checked ? "Cursor effect on ✓" : "Cursor effect off ✓";
+    toggle.disabled = false;
+    paint();
+  });
+  paint();
+  return h("div", { class: "maint-card" },
+    h("label", { class: "maint-head" }, toggle, h("strong", {}, "Cursor effect")),
+    state,
+    h("div", { class: "actions" }, status));
+}
+
 function maintenanceCard(profile) {
   const toggle = h("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": "Maintenance mode" });
   toggle.checked = !!profile.maintenance;
@@ -546,7 +575,7 @@ async function renderProfile(body) {
   body.replaceChildren(h("p", { class: "sub" }, "Loading…"));
   const { data, error } = await sb.from("profile").select("*").eq("id", 1).maybeSingle();
   if (error) return body.replaceChildren(errBox(error));
-  body.replaceChildren(maintenanceCard(data || {}), buildForm(PROFILE_FIELDS, data || {}, async vals => {
+  body.replaceChildren(maintenanceCard(data || {}), cursorCard(data || {}), buildForm(PROFILE_FIELDS, data || {}, async vals => {
     const res = await sb.from("profile").upsert({ id: 1, ...vals, updated_at: new Date().toISOString() }).select();
     if (res.error) throw res.error;
     mustChange(res.data);

@@ -1,5 +1,5 @@
 import { getClient, isConfigured, CV_TYPES, h, safeUrl, projectUrl, fmtPeriod, sortProjects, sortCv } from "./db.js";
-import { setupChrome, hideMissingNav, reveal, initials, paragraphs, renderSidebar, initDrawer, cleanHashNav, maintenanceGate } from "./site.js";
+import { setupChrome, hideMissingNav, reveal, initials, paragraphs, renderSidebar, initDrawer, cleanHashNav, maintenanceGate, initCursorTrail } from "./site.js";
 
 const app = document.getElementById("app");
 initDrawer();
@@ -126,7 +126,11 @@ function render({ profile: p, projects, cv, demo }) {
 }
 
 load()
-  .then(async data => { if (!(await maintenanceGate(await getClient(), data.profile))) render(data); })
+  .then(async data => {
+    if (await maintenanceGate(await getClient(), data.profile)) return;
+    render(data);
+    initCursorTrail({ enabled: data.profile.cursor_effect !== false });
+  })
   .catch(e => {
   app.replaceChildren(h("p", { class: "sub", style: "padding:96px 0" }, "Failed to load: " + (e.message || e)));
 });

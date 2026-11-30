@@ -6,6 +6,7 @@ desktop.ini
 .claude/
 launch-video/assets/
 launch-video/out/
+docs/
 __pycache__/
 .tmp.drivedownload/
 .tmp.driveupload/

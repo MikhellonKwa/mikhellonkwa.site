@@ -126,6 +126,90 @@ export function cleanHashNav() {
   if (initialHash) requestAnimationFrame(() => go(initialHash, "auto"));
 }
 
+// ---------- Efek kursor "milk trail" ----------
+// Layar dibagi jadi grid 40 kotak. Kotak yang dilewati kursor menyala lalu
+// memudar dalam 0,5 detik. Filter SVG "gooey" melebur kotak-kotak itu jadi
+// gumpalan seperti cairan. mix-blend-mode: difference membuatnya putih di atas
+// latar hitam dan membalik warna di atas foto, jadi teks tetap terbaca.
+// Otomatis mati di layar sentuh dan untuk pengunjung yang memilih "reduce motion".
+export function initCursorTrail({ enabled = true } = {}) {
+  if (!enabled || document.getElementById("cursor-trail")) return;
+  if (matchMedia("(pointer: coarse)").matches || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  const GRID = 40, LIFE = 500, BRUSH = 1.15, STEPS = 5; // BRUSH dalam satuan kotak
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("width", "0");
+  svg.setAttribute("height", "0");
+  svg.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
+  svg.innerHTML = '<filter id="trail-goo"><feGaussianBlur in="SourceGraphic" stdDeviation="6" result="b"/>' +
+    '<feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10"/></filter>';
+  const cv = document.createElement("canvas");
+  cv.id = "cursor-trail";
+  cv.setAttribute("aria-hidden", "true");
+  document.body.append(svg, cv);
+  const ctx = cv.getContext("2d");
+
+  let cell = 1, cols = 1, rows = 1, dpr = 1;
+  const resize = () => {
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    cv.width = Math.round(innerWidth * dpr);
+    cv.height = Math.round(innerHeight * dpr);
+    cell = Math.max(innerWidth, innerHeight) / GRID;
+    cols = Math.ceil(innerWidth / cell);
+    rows = Math.ceil(innerHeight / cell);
+  };
+  resize();
+  addEventListener("resize", resize);
+
+  const born = new Map(); // "x,y" → waktu (makin baru = makin terang)
+  const stamp = (x, y, now) => {
+    const cx = Math.floor(x / cell), cy = Math.floor(y / cell);
+    for (let gx = cx - 1; gx <= cx + 1; gx++) {
+      for (let gy = cy - 1; gy <= cy + 1; gy++) {
+        if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
+        const d = Math.hypot((gx + .5) * cell - x, (gy + .5) * cell - y) / cell;
+        if (d > BRUSH) continue;
+        const t = now - (d / BRUSH) * LIFE * .55; // pinggir kuas lebih redup
+        const k = gx + "," + gy;
+        if (!(born.get(k) > t)) born.set(k, t);
+      }
+    }
+  };
+
+  let last = null, running = false;
+  const frame = () => {
+    const now = performance.now();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    ctx.fillStyle = "#f2f2f2";
+    for (const [k, t] of born) {
+      const a = 1 - (now - t) / LIFE;
+      if (a <= 0) { born.delete(k); continue; }
+      const [gx, gy] = k.split(",");
+      ctx.globalAlpha = a;
+      ctx.fillRect(gx * cell, gy * cell, cell + .5, cell + .5);
+    }
+    ctx.globalAlpha = 1;
+    if (born.size) requestAnimationFrame(frame); else running = false;
+  };
+
+  addEventListener("pointermove", e => {
+    if (e.pointerType && e.pointerType !== "mouse") return;
+    const now = performance.now(), x = e.clientX, y = e.clientY;
+    if (last) {
+      // isi titik-titik di antara dua posisi supaya gerakan cepat tetap jadi garis
+      const n = Math.max(1, Math.ceil(Math.hypot(x - last.x, y - last.y) / (cell / STEPS)));
+      for (let i = 1; i <= n; i++) stamp(last.x + (x - last.x) * i / n, last.y + (y - last.y) * i / n, now);
+    } else stamp(x, y, now);
+    last = { x, y };
+    if (!running) { running = true; requestAnimationFrame(frame); }
+  }, { passive: true });
+  document.addEventListener("pointerleave", () => { last = null; });
+  addEventListener("blur", () => { last = null; });
+}
+
 // ---------- Mode maintenance ----------
 // Kalau dinyalakan di admin, pengunjung hanya melihat halaman "under maintenance".
 // Admin yang sedang login tetap melihat website (dengan pita pemberitahuan).
