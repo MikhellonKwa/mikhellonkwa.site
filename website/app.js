@@ -33,9 +33,19 @@ function card(p) {
     safeUrl(p.pdf_url) ? h("span", { class: "badge" }, "PDF") : null,
     h("div", { class: "caption" },
       yearPlace(p) ? h("p", { class: "year" }, yearPlace(p)) : null,
-      h("h3", {}, p.title),
-      p.subtitle ? h("p", { class: "st" }, p.subtitle) : null,
-      p.role ? h("p", { class: "role" }, "Role: " + p.role) : null));
+      h("div", { class: "cap-row" },
+        projectIcon(p),
+        h("div", { class: "cap-text" },
+          h("h3", {}, p.title),
+          p.subtitle ? h("p", { class: "st" }, p.subtitle) : null,
+          p.role ? h("p", { class: "role" }, "Role: " + p.role) : null))));
+}
+
+// Kotak ikon kecil di samping judul: gambar ikon kalau ada, kalau tidak inisial.
+function projectIcon(p) {
+  const src = safeUrl(p.icon_url);
+  return h("span", { class: "p-icon", "aria-hidden": "true" },
+    src ? h("img", { src, alt: "", loading: "lazy", decoding: "async" }) : initials(p.title));
 }
 
 // Dua bagian terpisah: Design dan Research. Masing-masing punya filter sendiri.

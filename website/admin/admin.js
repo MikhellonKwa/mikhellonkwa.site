@@ -27,6 +27,7 @@ const projectFields = research => [
   { k: "links", label: "Links", type: "linklist", hint: "Add as many as you like (e.g. Behance, Publication, Competition page). Each shows on the project page as “Label ↗”." },
   { k: "tags", label: "Categories / tags", type: "tags", hint: "Separate with commas. Also used as filters on the home page (e.g. residential, interior)." },
   { k: "image_url", label: "Cover image (card thumbnail)", type: "file", accept: "image/*", folder: "projects", hint: "Shown on the home page card. On the project page, the cover only appears when there are no content blocks." },
+  { k: "icon_url", label: "Project icon (small square)", type: "file", accept: "image/*", folder: "projects", hint: "Small square logo or icon shown next to the title on the card. Square images (e.g. 200 × 200 px) work best. Leave empty to show the initials." },
   { k: "blocks", label: "Project page content", type: "blocks" },
 ].filter(Boolean);
 
