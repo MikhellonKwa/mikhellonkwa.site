@@ -34,7 +34,8 @@ function card(p) {
     h("div", { class: "caption" },
       yearPlace(p) ? h("p", { class: "year" }, yearPlace(p)) : null,
       h("h3", {}, p.title),
-      p.subtitle ? h("p", { class: "st" }, p.subtitle) : null));
+      p.subtitle ? h("p", { class: "st" }, p.subtitle) : null,
+      p.role ? h("p", { class: "role" }, "Role: " + p.role) : null));
 }
 
 // Dua bagian terpisah: Design dan Research. Masing-masing punya filter sendiri.

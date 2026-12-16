@@ -159,6 +159,7 @@ function render({ profile, project: p, route: r }) {
   const facts = [
     p.year ? ["Year", p.year] : null,
     p.location ? ["Location", p.location] : null,
+    p.role ? ["My role", p.role] : null,
     p.tags?.length ? ["Category", p.tags.join(", ")] : null,
     links.length ? [links.length > 1 ? "Links" : "Link",
       h("span", { class: "link-stack" }, links.map(l => h("a", { href: l.u, target: "_blank", rel: "noopener" }, l.label + " ↗")))] : null,

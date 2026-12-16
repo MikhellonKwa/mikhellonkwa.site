@@ -21,6 +21,7 @@ const projectFields = research => [
   { k: "subtitle", label: "Short subtitle", hint: "Shown under the title on the card." },
   { k: "year", label: "Year", type: "year", hint: "Projects are sorted automatically, newest year first." },
   { k: "location", label: "Location", hint: "City, Country (e.g. Jakarta, Indonesia). Shown as “2027 | Jakarta, Indonesia”." },
+  { k: "role", label: "My role", hint: "Your role in this project (e.g. Research assistant, Lead designer). Shown on the card and the project page." },
   research ? { k: "pdf_url", label: "Paper (PDF)", type: "file", accept: "application/pdf", folder: "papers", hint: "Visitors can read a preview on the project page and download the PDF. Max 50 MB." } : null,
   { k: "description", label: "Description", type: "textarea", rows: 6, hint: "Intro text on the project page. Separate paragraphs with an empty line." },
   { k: "links", label: "Links", type: "linklist", hint: "Add as many as you like (e.g. Behance, Publication, Competition page). Each shows on the project page as “Label ↗”." },
@@ -45,7 +46,7 @@ const LISTS = {
 };
 
 const SUMMARY = {
-  projects: r => [r.year, r.location, r.pdf_url ? "PDF" : null, (r.tags || []).join(", "), r.slug ? "/project/" + r.slug : null,
+  projects: r => [r.year, r.location, r.role, r.pdf_url ? "PDF" : null, (r.tags || []).join(", "), r.slug ? "/project/" + r.slug : null,
     Array.isArray(r.blocks) && r.blocks.length ? `${r.blocks.length} content block${r.blocks.length > 1 ? "s" : ""}` : null],
   cv_items: r => [CV_TYPES.find(([k]) => k === r.type)?.[1], r.org, fmtPeriod(r.start_ym, r.end_ym) || r.period],
 };
