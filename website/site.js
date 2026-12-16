@@ -16,7 +16,8 @@ const ICONS = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   book: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
   briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>',
-  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
 };
 
 function icon(name, cls) {
@@ -273,3 +274,53 @@ export const initials = t =>
 
 export const paragraphs = text =>
   (text || "").split(/\n\s*\n/).map(t => t.trim()).filter(Boolean);
+
+// ---------- Tema terang / gelap ----------
+// Default gelap. Pilihan pengunjung disimpan di localStorage("theme"); skrip
+// kecil di <head> sudah memasangnya sebelum halaman tampil, jadi tidak berkedip.
+const THEME_KEY = "theme";
+const isLight = () => document.documentElement.dataset.theme === "light";
+
+function applyTheme(light) {
+  if (light) document.documentElement.dataset.theme = "light";
+  else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem(THEME_KEY, light ? "light" : "dark"); } catch {}
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = light ? "#ffffff" : "#000000";
+  syncThemeButtons();
+}
+
+function syncThemeButtons() {
+  const light = isLight();
+  const label = light ? "Dark mode" : "Light mode";
+  document.querySelectorAll(".js-theme").forEach(b => {
+    b.setAttribute("aria-label", "Switch to " + label.toLowerCase());
+    b.setAttribute("aria-pressed", String(light));
+    const ic = icon(light ? "moon" : "sun");
+    const text = b.querySelector("span");
+    b.replaceChildren(ic, ...(text ? [h("span", {}, label)] : []));
+  });
+}
+
+function initThemeToggle() {
+  const sidebar = document.getElementById("sidebar");
+  if (!sidebar && !document.getElementById("menuBtn")) return;
+  const toggle = () => applyTheme(!isLight());
+  if (sidebar && !sidebar.querySelector(".js-theme")) {
+    const btn = h("button", { type: "button", class: "side-link sec js-theme" }, h("span", {}, ""));
+    btn.addEventListener("click", toggle);
+    sidebar.append(h("div", { class: "side-foot" }, btn));
+  }
+  const menuBtn = document.getElementById("menuBtn");
+  if (menuBtn && !menuBtn.parentElement.classList.contains("topbar-actions")) {
+    const btn = h("button", { type: "button", class: "menu-btn js-theme" });
+    btn.addEventListener("click", toggle);
+    const wrap = h("div", { class: "topbar-actions" });
+    menuBtn.replaceWith(wrap);
+    wrap.append(btn, menuBtn);
+  }
+  syncThemeButtons();
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta && isLight()) meta.content = "#ffffff";
+}
+initThemeToggle();
