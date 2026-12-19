@@ -59,6 +59,11 @@
     .period-grid select:disabled { opacity: .4; }
     .link-list { display: grid; gap: 8px; }
     .link-row { display: grid; grid-template-columns: 1fr 2fr auto auto; gap: 8px; align-items: center; }
+    .link-row.with-toggle { grid-template-columns: 22px 1fr 2fr auto auto auto; }
+    .link-ic { display: inline-flex; color: var(--muted); }
+    .link-ic svg { width: 18px; height: 18px; }
+    .link-show { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; color: var(--soft); white-space: nowrap; }
+    .link-show input { width: auto; }
     @media (max-width: 560px) { .link-row { grid-template-columns: 1fr auto auto; } .link-row input[type=url] { grid-column: 1 / -1; grid-row: 2; } }
     .form-box { border: 1px solid var(--line); border-radius: 8px; padding: 22px; margin: 16px 0 24px; }
     .form-box h3 { font-size: 1rem; font-weight: 500; margin-bottom: 16px; }

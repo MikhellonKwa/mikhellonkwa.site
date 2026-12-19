@@ -1,3 +1,4 @@
+import { icon, pickIcon } from "../icons.js";
 import { getClient, isConfigured, CV_TYPES, BUCKET, h, slugify, projectUrl, MONTHS, fmtPeriod, sortProjects, sortCv } from "../db.js";
 
 const root = document.getElementById("admin");
@@ -10,7 +11,7 @@ const PROFILE_FIELDS = [
   { k: "name", label: "Name", req: true },
   { k: "email", label: "Public email", type: "email" },
   { k: "skills", label: "Skills", type: "tags", hint: "Separate with commas." },
-  { k: "links", label: "Links", type: "links", hint: "One per line → Label | URL   (e.g. GitHub | https://github.com/username)" },
+  { k: "links", label: "Links", type: "linklist", toggle: true, hint: "Shown in the sidebar. The icon is picked automatically from the address (LinkedIn, Instagram, GitHub, Facebook, X, YouTube, TikTok, Behance, Dribbble, Telegram, Figma, WhatsApp…). Untick “Show” to hide a link without deleting it." },
   { k: "cv_url", label: "CV file (PDF)", type: "file", accept: "application/pdf", folder: "cv", hint: "Shown as the “CV” link in the sidebar." },
 ];
 
@@ -76,12 +77,6 @@ function mustChange(data) {
 
 function parse(f, raw) {
   if (f.type === "tags") return raw.split(",").map(s => s.trim()).filter(Boolean);
-  if (f.type === "links") {
-    return raw.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
-      const i = l.indexOf("|");
-      return i < 0 ? { label: l, url: l } : { label: l.slice(0, i).trim(), url: l.slice(i + 1).trim() };
-    });
-  }
   if (f.type === "number") return parseInt(raw, 10) || 0;
   if (f.type === "visibility") return raw === "hidden";
   return raw.trim();
@@ -145,8 +140,14 @@ function linkListField(f, v, row) {
     label.addEventListener("input", () => { it.label = label.value; });
     const url = h("input", { type: "url", placeholder: "https://…", "aria-label": `Link ${i + 1} URL` });
     url.value = it.url || "";
-    url.addEventListener("input", () => { it.url = url.value; });
-    return h("div", { class: "link-row" }, label, url,
+    const ic = h("span", { class: "link-ic", "aria-hidden": "true" });
+    const paintIcon = () => ic.replaceChildren(icon(pickIcon(it.label, it.url)));
+    label.addEventListener("input", paintIcon);
+    url.addEventListener("input", () => { it.url = url.value; paintIcon(); });
+    paintIcon();
+    const show = f.toggle ? h("label", { class: "check link-show", title: "Untick to hide this link on the website" },
+      h("input", { type: "checkbox", checked: !it.hidden, onchange: e => { it.hidden = !e.target.checked; } }), "Show") : null;
+    return h("div", { class: "link-row" + (f.toggle ? " with-toggle" : "") }, ...(f.toggle ? [ic] : []), label, url, show,
       iconBtn("↑", "Move up", () => swap(i, i - 1), i === 0),
       iconBtn("✕", "Remove link", () => { items.splice(i, 1); draw(); }));
   }) : [h("p", { class: "sub" }, "No links yet.")]));
@@ -158,11 +159,11 @@ function linkListField(f, v, row) {
   return {
     node: group(f.label, list, h("div", {}, add), f.hint ? h("small", {}, f.hint) : null),
     get: () => items
-      .map(it => ({ label: (it.label || "").trim(), url: (it.url || "").trim() }))
+      .map(it => ({ label: (it.label || "").trim(), url: (it.url || "").trim(), hidden: !!it.hidden }))
       .filter(it => it.url)
       .map(it => {
-        if (!/^https?:\/\//i.test(it.url)) throw new Error(`Link "${it.url}" must start with https://`);
-        return { label: it.label || hostLabel(it.url), url: it.url };
+        if (!/^(https?:\/\/|mailto:)/i.test(it.url)) throw new Error(`Link "${it.url}" must start with https://`);
+        return { label: it.label || hostLabel(it.url), url: it.url, ...(f.toggle && it.hidden ? { hidden: true } : {}) };
       }),
   };
 }
@@ -202,9 +203,6 @@ function field(f, v, row) {
   } else if (f.type === "tags") {
     input = h("input", { type: "text" });
     input.value = (v || []).join(", ");
-  } else if (f.type === "links") {
-    input = h("textarea", { rows: 4, placeholder: "GitHub | https://github.com/username" });
-    input.value = (v || []).map(l => `${l.label} | ${l.url}`).join("\n");
   } else if (f.type === "file") {
     input = h("input", { type: "url", placeholder: "Upload a file below, or paste a URL" });
     input.value = v ?? "";
