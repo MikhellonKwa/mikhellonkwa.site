@@ -1,5 +1,5 @@
 import { getClient, isConfigured, CV_TYPES, h, safeUrl, projectUrl, fmtPeriod, sortProjects, sortCv } from "./db.js";
-import { setupChrome, hideMissingNav, reveal, initials, renderSidebar, isHiddenSocial, initDrawer, cleanHashNav, maintenanceGate, initCursorTrail } from "./site.js";
+import { setupChrome, hideMissingNav, reveal, initials, renderSidebar, initDrawer, cleanHashNav, maintenanceGate, initCursorTrail } from "./site.js";
 
 const app = document.getElementById("app");
 initDrawer();

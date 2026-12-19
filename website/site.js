@@ -42,9 +42,6 @@ function pickIcon(label, url) {
   return "link";
 }
 
-// LinkedIn, Instagram, dan GitHub tidak ditampilkan di website (sudah ada di tempat lain).
-export const isHiddenSocial = (label, url) => ["linkedin", "instagram", "github"].includes(pickIcon(label, url));
-
 // Urutan link: CV, link pertama, Email, lalu sisanya (seperti web Farhan).
 export function profileLinks(p) {
   const items = [];
@@ -52,7 +49,7 @@ export function profileLinks(p) {
   if (cv) items.push({ label: "CV", url: cv, icon: "cv" });
   const links = (p.links || [])
     .map(l => ({ label: l.label || l.url, url: safeUrl(l.url) }))
-    .filter(l => l.url && !isHiddenSocial(l.label, l.url))
+    .filter(l => l.url)
     .map(l => ({ ...l, icon: pickIcon(l.label, l.url) }));
   if (p.email) links.splice(1, 0, { label: "Email", url: "mailto:" + p.email, icon: "mail" });
   return [...items, ...links];
