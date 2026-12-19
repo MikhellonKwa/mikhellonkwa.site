@@ -250,6 +250,14 @@ body.maint { display: grid; place-items: center; min-height: 100vh; padding: 24p
 .cv-row .t { font-weight: 500; }
 .cv-row .o { color: var(--muted); font-size: .92rem; }
 .cv-row .d { color: var(--muted); font-size: .92rem; margin-top: 6px; white-space: pre-line; }
+/* Jenjang karir: beberapa jabatan di satu perusahaan, garis waktu vertikal */
+.career { list-style: none; margin: 10px 0 0; padding: 0 0 0 18px; border-left: 1px solid var(--line); }
+.career li { position: relative; padding-bottom: 16px; }
+.career li:last-child { padding-bottom: 0; }
+.career li::before { content: ""; position: absolute; left: -22px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+.career li:first-child::before { background: var(--fg); }
+.cv-row .career-role { color: var(--fg); font-weight: 500; }
+.career-period { font-size: .84rem; }
 @media (max-width: 560px) { .cv-row { grid-template-columns: 1fr; } }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }

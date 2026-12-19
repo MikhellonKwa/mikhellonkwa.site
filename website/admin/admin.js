@@ -34,8 +34,8 @@ const projectFields = research => [
 
 const CV_FIELDS = [
   { k: "type", label: "Section", type: "select", options: CV_TYPES },
-  { k: "title", label: "Company / Institution", req: true, hint: "e.g. ALIEN Design Consultant, Universitas Indonesia, IAI" },
-  { k: "org", label: "Position / Major / Title", hint: "e.g. Junior Architect, Bachelor of Architecture" },
+  { k: "title", label: "Company / Institution", req: true, hint: "e.g. ALIEN Design Consultant, Universitas Indonesia, IAI. Positions with exactly the same name are grouped as one career path on the website." },
+  { k: "org", label: "Position / Major / Title", hint: "e.g. Junior Architect, Bachelor of Architecture. Promoted? Use “+ Promotion” on the entry to add the next position." },
   { k: "period", label: "Period", type: "period" },
   { k: "description", label: "Description", type: "textarea" },
 ];
@@ -599,11 +599,11 @@ async function renderList(body, key) {
   const rows = conf.sort(data || []);
 
   const formSlot = h("div", {});
-  const openForm = row => {
+  const openForm = (row, prefill) => {
     const isNew = !row;
     formSlot.replaceChildren(h("div", { class: "form-box" },
-      h("h3", {}, isNew ? `New ${conf.noun}` : "Edit"),
-      buildForm(conf.fields, row || {}, async vals => {
+      h("h3", {}, isNew ? (prefill ? `New position at ${prefill.title}` : `New ${conf.noun}`) : "Edit"),
+      buildForm(conf.fields, row || prefill || {}, async vals => {
         if (conf.kind) vals.kind = conf.kind;
         if (conf.table === "projects") {
           vals.slug = slugify(vals.slug || vals.title) || null;
@@ -642,6 +642,7 @@ async function renderList(body, key) {
         h("div", { class: "row-actions" },
           conf.table === "projects" ? h("button", { class: "btn ghost sm", type: "button", title: r.hidden ? "Show this project on the website" : "Hide this project from the website", onclick: () => toggleHidden(r) }, r.hidden ? "Show" : "Hide") : null,
           conf.table === "projects" ? h("a", { class: "btn ghost sm", href: projectUrl(r), target: "_blank", rel: "noopener" }, "View ↗") : null,
+          conf.table === "cv_items" ? h("button", { class: "btn ghost sm", type: "button", title: "Add a new position at the same company (e.g. promoted from Junior to Intermediate). Positions at the same company are grouped on the website.", onclick: () => openForm(null, { type: r.type, title: r.title }) }, "+ Promotion") : null,
           h("button", { class: "btn ghost sm", type: "button", onclick: () => openForm(r) }, "Edit"),
           h("button", { class: "btn ghost sm danger", type: "button", onclick: () => remove(r) }, "Delete"))))
     : [h("p", { class: "sub" }, `Nothing here yet. Click “+ Add”.`)];

@@ -86,6 +86,43 @@ function projectSection(id, title, list, emptyText) {
 const block = (id, title, ...content) =>
   h("section", { class: "block", id }, h("h2", { class: "reveal" }, title), h("div", { class: "reveal" }, content));
 
+const periodOf = r => fmtPeriod(r.start_ym, r.end_ym) || r.period || "";
+
+// Entri dengan nama perusahaan/institusi yang sama dikelompokkan (jenjang karir).
+// Urutan kelompok mengikuti entri terbarunya; di dalam kelompok, jabatan terbaru di atas.
+function groupByCompany(items) {
+  const map = new Map();
+  for (const r of items) {
+    const key = (r.title || "").trim().toLowerCase();
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(r);
+  }
+  return [...map.values()];
+}
+
+const cvRow = r => h("div", { class: "cv-row" },
+  h("span", { class: "period" }, periodOf(r)),
+  h("div", {},
+    h("p", { class: "t" }, r.title),
+    r.org ? h("p", { class: "o" }, r.org) : null,
+    r.description ? h("p", { class: "d" }, r.description) : null));
+
+// Satu perusahaan, beberapa jabatan (mis. Junior → Intermediate → Senior).
+function careerRow(roles) {
+  const starts = roles.map(r => r.start_ym).filter(Boolean).sort();
+  const open = roles.some(r => r.end_ym === "present");
+  const ends = roles.map(r => r.end_ym).filter(v => v && v !== "present").sort();
+  const total = fmtPeriod(starts[0], open ? "present" : ends[ends.length - 1]);
+  return h("div", { class: "cv-row" },
+    h("span", { class: "period" }, total),
+    h("div", {},
+      h("p", { class: "t" }, roles[0].title),
+      h("ol", { class: "career" }, roles.map(r => h("li", {},
+        h("p", { class: "o career-role" }, r.org || "—"),
+        h("p", { class: "period career-period" }, periodOf(r)),
+        r.description ? h("p", { class: "d" }, r.description) : null)))));
+}
+
 function cvBlock(cv, skills) {
   const EN = { pengalaman: "Experience", pendidikan: "Education", organisasi: "Organizations", sertifikat: "Certificates & Awards" };
   const groups = CV_TYPES
@@ -93,12 +130,7 @@ function cvBlock(cv, skills) {
     .filter(([, items]) => items.length)
     .map(([label, items]) => h("div", { class: "cv-group" },
       h("h3", {}, label),
-      items.map(r => h("div", { class: "cv-row" },
-        h("span", { class: "period" }, fmtPeriod(r.start_ym, r.end_ym) || r.period || ""),
-        h("div", {},
-          h("p", { class: "t" }, r.title),
-          r.org ? h("p", { class: "o" }, r.org) : null,
-          r.description ? h("p", { class: "d" }, r.description) : null)))));
+      groupByCompany(items).map(g => g.length === 1 ? cvRow(g[0]) : careerRow(g))));
   if (skills?.length) {
     groups.push(h("div", { class: "cv-group" }, h("h3", {}, "Skill"),
       h("div", { class: "chips" }, skills.map(s => h("span", { class: "chip" }, s)))));

@@ -9,3 +9,6 @@ docs/
 __pycache__/
 .tmp.drivedownload/
 .tmp.driveupload/
+
+# Folder sementara untuk file yang mau di-upload ke website
+Upload Data/
