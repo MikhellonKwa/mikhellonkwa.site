@@ -13,10 +13,10 @@ const ICONS = {
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
-  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   book: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
   briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>',
   chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
 };
 
@@ -42,6 +42,9 @@ function pickIcon(label, url) {
   return "link";
 }
 
+// LinkedIn, Instagram, dan GitHub tidak ditampilkan di website (sudah ada di tempat lain).
+export const isHiddenSocial = (label, url) => ["linkedin", "instagram", "github"].includes(pickIcon(label, url));
+
 // Urutan link: CV, link pertama, Email, lalu sisanya (seperti web Farhan).
 export function profileLinks(p) {
   const items = [];
@@ -49,13 +52,13 @@ export function profileLinks(p) {
   if (cv) items.push({ label: "CV", url: cv, icon: "cv" });
   const links = (p.links || [])
     .map(l => ({ label: l.label || l.url, url: safeUrl(l.url) }))
-    .filter(l => l.url)
+    .filter(l => l.url && !isHiddenSocial(l.label, l.url))
     .map(l => ({ ...l, icon: pickIcon(l.label, l.url) }));
   if (p.email) links.splice(1, 0, { label: "Email", url: "mailto:" + p.email, icon: "mail" });
   return [...items, ...links];
 }
 
-const SECTIONS = [["design", "Design", "grid"], ["research", "Research", "book"], ["about", "About", "user"], ["cv", "Experience", "briefcase"], ["contact", "Contact", "chat"]];
+const SECTIONS = [["design", "Design", "grid"], ["research", "Research", "book"], ["photography", "Photography", "camera"], ["cv", "Experience", "briefcase"]];
 
 export function renderSidebar(p, { base = "" } = {}) {
   const body = document.getElementById("side-body");
@@ -68,7 +71,11 @@ export function renderSidebar(p, { base = "" } = {}) {
     }, icon(l.icon), h("span", {}, l.label), icon("ext", "ext"))),
     links.length ? h("div", { class: "side-sep", role: "separator" }) : null,
     ...SECTIONS.map(([id, label, ic]) =>
-      h("a", { class: "side-link sec", href: base + "#" + id, "data-sec": id }, icon(ic), h("span", {}, label))));
+      h("a", { class: "side-link sec", href: base + "#" + id, "data-sec": id }, icon(ic), h("span", {}, label))),
+    p.email ? h("div", { class: "side-contact" },
+      h("p", { class: "side-contact-label" }, "Contact"),
+      h("p", { class: "side-contact-big" }, "Hire me pls :)"),
+      h("a", { href: "mailto:" + p.email }, p.email)) : null);
 }
 
 export function setupChrome(name) {
@@ -86,7 +93,7 @@ export function hideMissingNav() {
   });
 }
 
-// "#…" di alamat (mis. /#top, /#about) langsung dihapus begitu halaman dibuka,
+// "#…" di alamat (mis. /#top, /#research) langsung dihapus begitu halaman dibuka,
 // sebelum data selesai dimuat. Bagian yang dituju tetap dibuka setelahnya.
 const cleanUrl = () => history.replaceState(null, "", location.pathname + location.search);
 const initialHash = decodeURIComponent(location.hash.slice(1));
@@ -95,7 +102,7 @@ if (location.hash) cleanUrl();
 // Nama lama bagian → nama baru.
 const ALIAS = { work: "design", top: "" };
 
-// Link ke bagian di halaman yang sama (#design, #about, …) cukup menggulir ke
+// Link ke bagian di halaman yang sama (#design, #cv, …) cukup menggulir ke
 // sana, tanpa menambah "#…" ke alamat. Alamat tetap https://mikhellonkwa.site/
 export function cleanHashNav() {
   const smooth = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
@@ -123,7 +130,7 @@ export function cleanHashNav() {
     if (go(decodeURIComponent(u.hash.slice(1)), smooth())) { e.preventDefault(); clean(); }
   });
 
-  // Datang dari halaman lain lewat /#research, /#about, dll.
+  // Datang dari halaman lain lewat /#research, /#cv, dll.
   if (initialHash) requestAnimationFrame(() => go(initialHash, "auto"));
 }
 

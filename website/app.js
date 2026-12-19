@@ -1,23 +1,23 @@
 import { getClient, isConfigured, CV_TYPES, h, safeUrl, projectUrl, fmtPeriod, sortProjects, sortCv } from "./db.js";
-import { setupChrome, hideMissingNav, reveal, initials, paragraphs, renderSidebar, initDrawer, cleanHashNav, maintenanceGate, initCursorTrail } from "./site.js";
+import { setupChrome, hideMissingNav, reveal, initials, renderSidebar, isHiddenSocial, initDrawer, cleanHashNav, maintenanceGate, initCursorTrail } from "./site.js";
 
 const app = document.getElementById("app");
 initDrawer();
 
 async function load() {
   const sb = await getClient();
-  const [p, pr, cv] = await Promise.all([
+  const [p, pr, cv, ph] = await Promise.all([
     sb.from("profile").select("*").eq("id", 1).maybeSingle(),
     sb.from("projects").select("*").eq("hidden", false).order("created_at", { ascending: false }),
     sb.from("cv_items").select("*").order("created_at", { ascending: false }),
+    // Tabel foto boleh belum ada: kalau error, bagian Photography saja yang disembunyikan.
+    sb.from("photos").select("*").order("sort", { ascending: true }).order("created_at", { ascending: false }),
   ]);
   const err = p.error || pr.error || cv.error;
   if (err) throw err;
   // Urutan otomatis: tahun / periode terbaru di atas.
-  return { profile: p.data || {}, projects: sortProjects(pr.data || []), cv: sortCv(cv.data || []), demo: !isConfigured };
+  return { profile: p.data || {}, projects: sortProjects(pr.data || []), cv: sortCv(cv.data || []), photos: ph.error ? [] : (ph.data || []), demo: !isConfigured };
 }
-
-const ext = (url, text, cls) => h("a", { href: url, target: "_blank", rel: "noopener", class: cls }, text);
 
 // "2027 | Jakarta, Indonesia"
 const yearPlace = p => [p.year, p.location].filter(Boolean).join(" | ");
@@ -82,6 +82,53 @@ function projectSection(id, title, list, emptyText) {
     list.length ? grid : h("p", { class: "sub empty-note" }, emptyText));
 }
 
+// ---------- Photography: galeri + lightbox ----------
+function photoSection(photos) {
+  const list = photos.filter(x => safeUrl(x.image_url));
+  if (!list.length) return null;
+  let cur = 0, opener = null;
+  const img = h("img", { alt: "" });
+  const cap = h("p", { class: "lb-cap" });
+  const count = h("span", { class: "lb-count" });
+  const btn = (cls, label, text, fn) => h("button", { type: "button", class: "lb-btn " + cls, "aria-label": label, onclick: e => { e.stopPropagation(); fn(); } }, text);
+  const lb = h("div", { class: "lightbox", role: "dialog", "aria-modal": "true", "aria-label": "Photo viewer", hidden: true, onclick: () => close() },
+    btn("lb-close", "Close", "✕", () => close()),
+    btn("lb-prev", "Previous photo", "‹", () => go(-1)),
+    btn("lb-next", "Next photo", "›", () => go(1)),
+    h("figure", { onclick: e => e.stopPropagation() }, img, h("figcaption", {}, cap, count)));
+  const show = i => {
+    cur = (i + list.length) % list.length;
+    const x = list[cur];
+    img.src = safeUrl(x.image_url);
+    img.alt = x.caption || `Photo ${cur + 1}`;
+    cap.textContent = x.caption || "";
+    count.textContent = `${cur + 1} / ${list.length}`;
+  };
+  const go = d => show(cur + d);
+  function onKey(e) {
+    if (e.key === "Escape") close();
+    else if (e.key === "ArrowLeft") go(-1);
+    else if (e.key === "ArrowRight") go(1);
+  }
+  function open(i, from) {
+    opener = from; show(i);
+    lb.hidden = false; document.body.classList.add("lb-open");
+    document.addEventListener("keydown", onKey);
+    lb.querySelector(".lb-close").focus();
+  }
+  function close() {
+    lb.hidden = true; document.body.classList.remove("lb-open");
+    document.removeEventListener("keydown", onKey);
+    opener?.focus();
+  }
+  const grid = h("div", { class: "photo-grid" }, list.map((x, i) =>
+    h("button", { type: "button", class: "photo reveal", "aria-label": x.caption ? `Open photo: ${x.caption}` : `Open photo ${i + 1}`, onclick: e => open(i, e.currentTarget) },
+      h("img", { src: safeUrl(x.image_url), alt: x.caption || "", loading: "lazy", decoding: "async" }))));
+  return h("section", { class: "work", id: "photography", "aria-labelledby": "photography-title" },
+    h("h2", { class: "sec-title reveal", id: "photography-title" }, "Photography", h("sup", {}, String(list.length))),
+    grid, lb);
+}
+
 // ---------- Blok about / cv / kontak ----------
 const block = (id, title, ...content) =>
   h("section", { class: "block", id }, h("h2", { class: "reveal" }, title), h("div", { class: "reveal" }, content));
@@ -138,17 +185,7 @@ function cvBlock(cv, skills) {
   return groups.length ? block("cv", "Experience", groups) : null;
 }
 
-function contact(p) {
-  const links = (p.links || []).map(l => ({ ...l, u: safeUrl(l.url) })).filter(l => l.u);
-  if (!p.email && !links.length) return null;
-  return block("contact", "Contact",
-    h("p", { class: "contact-big" },
-      "Hire me pls :) ",
-      p.email ? h("a", { href: "mailto:" + p.email }, p.email) : "Reach me through the links below."),
-    links.length ? h("div", { class: "contact-links" }, links.map(l => ext(l.u, l.label + " ↗"))) : null);
-}
-
-function render({ profile: p, projects, cv, demo }) {
+function render({ profile: p, projects, cv, photos, demo }) {
   document.title = p.name || "Portofolio";
   setupChrome(p.name);
   renderSidebar(p);
@@ -157,9 +194,8 @@ function render({ profile: p, projects, cv, demo }) {
     demo ? h("div", { class: "notice" }, "Demo mode: data is only stored in this browser.") : null,
     projectSection("design", "Design", projects.filter(x => !isResearch(x)), "No design projects yet."),
     projects.some(isResearch) ? projectSection("research", "Research", projects.filter(isResearch), "") : null,
-    p.bio ? block("about", "About", h("div", { class: "prose" }, paragraphs(p.bio).map(t => h("p", {}, t)))) : null,
+    photos.length ? photoSection(photos) : null,
     cvBlock(cv, p.skills),
-    contact(p),
   ].filter(Boolean));
 
   hideMissingNav();

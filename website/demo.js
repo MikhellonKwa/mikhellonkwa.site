@@ -6,7 +6,6 @@ export const DEMO = {
     headline: "Kalimat besar tentang kamu, misalnya: saya membangun produk digital yang sederhana, cepat, dan bermanfaat.",
     location: "Indonesia",
     email: "info@mikhellonkwa.site",
-    bio: "Tulis bio kamu dari halaman admin.\n\nSemua teks, project, dan CV di halaman ini bisa diubah tanpa ngoding.",
     skills: ["HTML", "CSS", "JavaScript", "Figma", "Supabase"],
     links: [
       { label: "LinkedIn", url: "https://www.linkedin.com/in/mikhellonkwa/" },

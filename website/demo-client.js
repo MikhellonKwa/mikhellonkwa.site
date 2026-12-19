@@ -16,12 +16,14 @@ function seed() {
   return {
     profile: [{ id: 1, ...DEMO.profile }],
     projects: DEMO.projects.map((p, i) => ({ sort: i, kind: "work", created_at: now(), ...p })),
+    photos: [],
     cv_items: DEMO.cv.map((c, i) => ({ id: "c" + (i + 1), sort: i, created_at: now(), ...c })),
   };
 }
 
 let store;
 try { store = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { store = seed(); }
+store.photos ||= [];
 const persist = () => localStorage.setItem(KEY, JSON.stringify(store));
 
 export function resetDemo() { localStorage.removeItem(KEY); }

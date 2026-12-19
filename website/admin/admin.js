@@ -9,7 +9,6 @@ const YEARS = Array.from({ length: 2050 - 1980 + 1 }, (_, i) => String(2050 - i)
 const PROFILE_FIELDS = [
   { k: "name", label: "Name", req: true },
   { k: "email", label: "Public email", type: "email" },
-  { k: "bio", label: "About (bio)", type: "textarea", rows: 6, hint: "Separate paragraphs with an empty line." },
   { k: "skills", label: "Skills", type: "tags", hint: "Separate with commas." },
   { k: "links", label: "Links", type: "links", hint: "One per line → Label | URL   (e.g. GitHub | https://github.com/username)" },
   { k: "cv_url", label: "CV file (PDF)", type: "file", accept: "application/pdf", folder: "cv", hint: "Shown as the “CV” link in the sidebar." },
@@ -481,7 +480,7 @@ function showLogin(msg = "") {
 let currentTab = "profile";
 
 function showDashboard(session) {
-  const tabs = [["profile", "Profile"], ["design", "Design"], ["research", "Research"], ["cv", "Personal Background"]];
+  const tabs = [["profile", "Profile"], ["design", "Design"], ["research", "Research"], ["photography", "Photography"], ["cv", "Personal Background"]];
   const body = h("div", {});
   const nav = h("nav", { class: "tabs" },
     tabs.map(([k, label]) => h("button", { type: "button", "data-k": k, onclick: () => open(k) }, label)));
@@ -498,9 +497,10 @@ function showDashboard(session) {
     currentTab = k;
     nav.querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.k === k));
     if (k === "profile") renderProfile(body);
+    else if (k === "photography") renderPhotos(body);
     else renderList(body, k);
   }
-  open(LISTS[currentTab] || currentTab === "profile" ? currentTab : "profile");
+  open(LISTS[currentTab] || ["profile", "photography"].includes(currentTab) ? currentTab : "profile");
 }
 
 // Maintenance switch: saved the moment it's clicked.
@@ -587,6 +587,91 @@ async function renderProfile(body) {
     if (res.error) throw res.error;
     mustChange(res.data);
   }, "Save profile"));
+}
+
+// Photos are downscaled in the browser before uploading (long edge 2400 px, JPEG),
+// so the gallery loads fast and stays far below the 50 MB limit.
+async function prepPhoto(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+    if (scale === 1 && file.size < 1.5 * 1024 * 1024) return file;
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.88));
+    return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+  } catch { return file; }
+}
+
+// Photography tab: pick many photos at once, add captions, reorder, delete.
+async function renderPhotos(body) {
+  body.replaceChildren(h("p", { class: "sub" }, "Loading…"));
+  const { data, error } = await sb.from("photos").select("*").order("sort", { ascending: true }).order("created_at", { ascending: false });
+  if (error) return body.replaceChildren(errBox(error));
+  const rows = data || [];
+
+  const status = h("span", { class: "status" });
+  const file = h("input", {
+    type: "file", accept: "image/*", multiple: true, "aria-label": "Choose photos (multiple allowed)",
+    onchange: async () => {
+      const files = [...file.files];
+      let minSort = rows.length ? Math.min(...rows.map(r => r.sort || 0)) : 0;
+      for (const [n, f] of files.entries()) {
+        status.textContent = `Uploading ${n + 1} of ${files.length}…`;
+        try {
+          const url = await upload(await prepPhoto(f), "photos");
+          const res = await sb.from("photos").insert({ image_url: url, caption: "", sort: --minSort }).select();
+          if (res.error) throw res.error;
+          mustChange(res.data);
+        } catch (e) { status.textContent = "Upload failed: " + e.message; file.value = ""; return; }
+      }
+      renderPhotos(body);
+    },
+  });
+
+  const move = async (i, d) => {
+    const j = i + d;
+    if (j < 0 || j >= rows.length) return;
+    [rows[i], rows[j]] = [rows[j], rows[i]];
+    status.textContent = "Saving order…";
+    for (const [k, r] of rows.entries()) {
+      if (r.sort === k) continue;
+      const res = await sb.from("photos").update({ sort: k }).eq("id", r.id).select();
+      if (res.error) return status.replaceChildren("Couldn't save order: " + res.error.message);
+    }
+    renderPhotos(body);
+  };
+  const remove = async r => {
+    if (!confirm("Delete this photo from the website? This can't be undone.")) return;
+    const res = await sb.from("photos").delete().eq("id", r.id).select();
+    if (res.error) return alert("Couldn't delete: " + res.error.message);
+    if (!res.data?.length) return alert("Not allowed to delete. Make sure you are signed in with the admin email.");
+    renderPhotos(body);
+  };
+
+  const items = rows.map((r, i) => {
+    const cap = h("input", { type: "text", placeholder: "Caption (optional)", "aria-label": `Caption for photo ${i + 1}` });
+    cap.value = r.caption || "";
+    cap.addEventListener("change", async () => {
+      const res = await sb.from("photos").update({ caption: cap.value.trim() }).eq("id", r.id).select();
+      status.textContent = res.error || !res.data?.length ? "Couldn't save caption: " + (res.error?.message || "not allowed") : "Caption saved ✓";
+    });
+    return h("div", { class: "img-item" },
+      h("img", { src: r.image_url, alt: `Photo ${i + 1}`, loading: "lazy" }),
+      cap,
+      h("div", { class: "img-tools" },
+        iconBtn("←", "Move earlier", () => move(i, -1), i === 0),
+        iconBtn("→", "Move later", () => move(i, 1), i === rows.length - 1),
+        iconBtn("✕", "Delete photo", () => remove(r))));
+  });
+
+  body.replaceChildren(
+    h("div", { class: "field" },
+      h("span", {}, "Add photos (you can select several at once)"), file, status,
+      h("small", { class: "sub" }, "Large photos are resized automatically to 2400 px on the long side. New photos appear first; use ← → to reorder.")),
+    rows.length ? h("div", { class: "img-list" }, items) : h("p", { class: "sub" }, "No photos yet. Choose some above."));
 }
 
 async function renderList(body, key) {
