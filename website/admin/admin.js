@@ -17,6 +17,7 @@ const PROFILE_FIELDS = [
 
 const projectFields = research => [
   { k: "title", label: "Title", req: true },
+  { k: "hidden", label: "Visibility", type: "visibility", hint: "Hidden projects stay saved here but don't appear on the website. You can switch this any time." },
   { k: "slug", label: "Page address", type: "slug", hint: "Leave empty to generate it from the title. Lowercase letters, numbers and - only." },
   { k: "subtitle", label: "Short subtitle", hint: "Shown under the title on the card." },
   { k: "year", label: "Year", type: "year", hint: "Projects are sorted automatically, newest year first." },
@@ -47,7 +48,7 @@ const LISTS = {
 };
 
 const SUMMARY = {
-  projects: r => [r.year, r.location, r.role, r.pdf_url ? "PDF" : null, (r.tags || []).join(", "), r.slug ? "/project/" + r.slug : null,
+  projects: r => [r.hidden ? "HIDDEN" : null, r.year, r.location, r.role, r.pdf_url ? "PDF" : null, (r.tags || []).join(", "), r.slug ? "/project/" + r.slug : null,
     Array.isArray(r.blocks) && r.blocks.length ? `${r.blocks.length} content block${r.blocks.length > 1 ? "s" : ""}` : null],
   cv_items: r => [CV_TYPES.find(([k]) => k === r.type)?.[1], r.org, fmtPeriod(r.start_ym, r.end_ym) || r.period],
 };
@@ -83,6 +84,7 @@ function parse(f, raw) {
     });
   }
   if (f.type === "number") return parseInt(raw, 10) || 0;
+  if (f.type === "visibility") return raw === "hidden";
   return raw.trim();
 }
 
@@ -192,6 +194,9 @@ function field(f, v, row) {
   } else if (f.type === "select") {
     input = h("select", {}, f.options.map(([val, label]) => option(val, label)));
     input.value = v ?? f.options[0][0];
+  } else if (f.type === "visibility") {
+    input = h("select", {}, option("shown", "Shown on website"), option("hidden", "Hidden"));
+    input.value = v ? "hidden" : "shown";
   } else if (f.type === "year") {
     input = h("select", {}, option("", "—"), YEARS.map(y => option(y, y)));
     input.value = YEARS.includes(String(v)) ? String(v) : "";
@@ -622,12 +627,20 @@ async function renderList(body, key) {
     renderList(body, key);
   };
 
+  const toggleHidden = async row => {
+    const res = await sb.from(conf.table).update({ hidden: !row.hidden }).eq("id", row.id).select();
+    if (res.error) return alert("Couldn't change visibility: " + res.error.message);
+    if (!res.data?.length) return alert("Not allowed. Make sure you are signed in with the admin email.");
+    renderList(body, key);
+  };
+
   const items = rows.length
-    ? rows.map(r => h("div", { class: "item row" },
+    ? rows.map(r => h("div", { class: "item row" + (r.hidden ? " is-hidden" : "") },
         h("div", {},
           h("strong", {}, r.title),
           h("div", { class: "sub" }, SUMMARY[conf.table](r).filter(Boolean).join(" · "))),
         h("div", { class: "row-actions" },
+          conf.table === "projects" ? h("button", { class: "btn ghost sm", type: "button", title: r.hidden ? "Show this project on the website" : "Hide this project from the website", onclick: () => toggleHidden(r) }, r.hidden ? "Show" : "Hide") : null,
           conf.table === "projects" ? h("a", { class: "btn ghost sm", href: projectUrl(r), target: "_blank", rel: "noopener" }, "View ↗") : null,
           h("button", { class: "btn ghost sm", type: "button", onclick: () => openForm(r) }, "Edit"),
           h("button", { class: "btn ghost sm danger", type: "button", onclick: () => remove(r) }, "Delete"))))

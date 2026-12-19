@@ -8,7 +8,7 @@ async function load() {
   const sb = await getClient();
   const [p, pr, cv] = await Promise.all([
     sb.from("profile").select("*").eq("id", 1).maybeSingle(),
-    sb.from("projects").select("*").order("created_at", { ascending: false }),
+    sb.from("projects").select("*").eq("hidden", false).order("created_at", { ascending: false }),
     sb.from("cv_items").select("*").order("created_at", { ascending: false }),
   ]);
   const err = p.error || pr.error || cv.error;

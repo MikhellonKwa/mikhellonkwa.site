@@ -31,7 +31,7 @@ const cmp = (a, b) => (a == null ? -1 : b == null ? 1 : a < b ? -1 : a > b ? 1 :
 function query(table) {
   let op = "select", vals = null, single = false;
   const filters = [], orders = [];
-  const match = r => filters.every(([k, v]) => String(r[k]) === String(v));
+  const match = r => filters.every(([k, v]) => String(r[k] ?? (typeof v === "boolean" ? false : r[k])) === String(v));
 
   function run() {
     const rows = store[table];
