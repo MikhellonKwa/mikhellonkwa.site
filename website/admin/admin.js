@@ -504,35 +504,6 @@ function showDashboard(session) {
 }
 
 // Maintenance switch: saved the moment it's clicked.
-// Cursor effect switch ("milk trail"): saved the moment it's clicked.
-function cursorCard(profile) {
-  const toggle = h("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": "Cursor effect" });
-  toggle.checked = profile.cursor_effect !== false;
-  const status = h("span", { class: "status" });
-  const state = h("p", { class: "maint-state" });
-  const paint = () => {
-    state.textContent = toggle.checked
-      ? "ON: a white “milk” trail follows the mouse on desktop. Off automatically on phones and for visitors who prefer reduced motion."
-      : "Off: no cursor effect.";
-  };
-  toggle.addEventListener("change", async () => {
-    toggle.disabled = true;
-    status.textContent = "Saving…";
-    const res = await sb.from("profile").update({ cursor_effect: toggle.checked }).eq("id", 1).select();
-    if (res.error || !res.data?.length) {
-      status.textContent = "Couldn't save: " + (res.error?.message || "not allowed");
-      toggle.checked = !toggle.checked;
-    } else status.textContent = toggle.checked ? "Cursor effect on ✓" : "Cursor effect off ✓";
-    toggle.disabled = false;
-    paint();
-  });
-  paint();
-  return h("div", { class: "maint-card" },
-    h("label", { class: "maint-head" }, toggle, h("strong", {}, "Cursor effect")),
-    state,
-    h("div", { class: "actions" }, status));
-}
-
 function maintenanceCard(profile) {
   const toggle = h("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": "Maintenance mode" });
   toggle.checked = !!profile.maintenance;
@@ -582,7 +553,7 @@ async function renderProfile(body) {
   body.replaceChildren(h("p", { class: "sub" }, "Loading…"));
   const { data, error } = await sb.from("profile").select("*").eq("id", 1).maybeSingle();
   if (error) return body.replaceChildren(errBox(error));
-  body.replaceChildren(maintenanceCard(data || {}), cursorCard(data || {}), buildForm(PROFILE_FIELDS, data || {}, async vals => {
+  body.replaceChildren(maintenanceCard(data || {}), buildForm(PROFILE_FIELDS, data || {}, async vals => {
     const res = await sb.from("profile").upsert({ id: 1, ...vals, updated_at: new Date().toISOString() }).select();
     if (res.error) throw res.error;
     mustChange(res.data);
@@ -605,7 +576,52 @@ async function prepPhoto(file) {
   } catch { return file; }
 }
 
-// Photography tab: pick many photos at once, add captions, reorder, delete.
+// Reads camera, lens and exposure settings from a JPEG's EXIF data (before it is resized,
+// because resizing drops EXIF). Returns {} when there is none.
+async function readExif(file) {
+  try {
+    if (file.type !== "image/jpeg") return {};
+    const v = new DataView(await file.slice(0, 256 * 1024).arrayBuffer());
+    if (v.getUint16(0) !== 0xffd8) return {};
+    for (let o = 2; o + 4 < v.byteLength;) {
+      const marker = v.getUint16(o);
+      if ((marker & 0xff00) !== 0xff00) break;
+      if (marker === 0xffe1 && v.getUint32(o + 4) === 0x45786966) return exifFields(v, o + 10);
+      o += 2 + v.getUint16(o + 2);
+    }
+  } catch { /* no usable EXIF */ }
+  return {};
+}
+
+function exifFields(v, base) {
+  const le = v.getUint16(base) === 0x4949;
+  const u16 = o => v.getUint16(base + o, le), u32 = o => v.getUint32(base + o, le);
+  const SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+  const ifd = off => {
+    const tags = {};
+    for (let i = 0, n = u16(off); i < n; i++) {
+      const e = off + 2 + i * 12, tag = u16(e), type = u16(e + 2), cnt = u32(e + 4);
+      const at = (SIZE[type] || 1) * cnt > 4 ? u32(e + 8) : e + 8;
+      if (type === 2) { let t = ""; for (let k = 0; k < cnt; k++) { const c = v.getUint8(base + at + k); if (!c) break; t += String.fromCharCode(c); } tags[tag] = t.trim(); }
+      else if (type === 3) tags[tag] = u16(at);
+      else if (type === 4) tags[tag] = u32(at);
+      else if (type === 5) tags[tag] = [u32(at), u32(at + 4)];
+    }
+    return tags;
+  };
+  const t0 = ifd(u32(4));
+  const t1 = t0[0x8769] ? ifd(t0[0x8769]) : {};
+  const ratio = r => (r && r[1] ? r[0] / r[1] : 0);
+  const num = x => +x.toFixed(1).replace(/\.0$/, "");
+  const make = t0[0x010f] || "", model = t0[0x0110] || "";
+  const camera = model && make && !model.toLowerCase().startsWith(make.toLowerCase().split(" ")[0]) ? `${make} ${model}` : model || make;
+  const f = ratio(t1[0x829d]), et = t1[0x829a], iso = t1[0x8827], fl = ratio(t1[0x920a]);
+  const shutter = et && et[1] ? (et[0] / et[1] >= 1 ? `${num(et[0] / et[1])}s` : `1/${Math.round(et[1] / et[0])}s`) : "";
+  const settings = [f ? `f/${num(f)}` : "", shutter, iso ? `ISO ${iso}` : "", fl ? `${num(fl)}mm` : ""].filter(Boolean).join(" · ");
+  return { camera, lens: t1[0xa434] || "", settings };
+}
+
+// Photography tab: pick many photos at once, fill in details, reorder, delete.
 async function renderPhotos(body) {
   body.replaceChildren(h("p", { class: "sub" }, "Loading…"));
   const { data, error } = await sb.from("photos").select("*").order("sort", { ascending: true }).order("created_at", { ascending: false });
@@ -621,8 +637,9 @@ async function renderPhotos(body) {
       for (const [n, f] of files.entries()) {
         status.textContent = `Uploading ${n + 1} of ${files.length}…`;
         try {
+          const exif = await readExif(f);
           const url = await upload(await prepPhoto(f), "photos");
-          const res = await sb.from("photos").insert({ image_url: url, caption: "", sort: --minSort }).select();
+          const res = await sb.from("photos").insert({ image_url: url, caption: "", title: "", camera: exif.camera || "", lens: exif.lens || "", settings: exif.settings || "", sort: --minSort }).select();
           if (res.error) throw res.error;
           mustChange(res.data);
         } catch (e) { status.textContent = "Upload failed: " + e.message; file.value = ""; return; }
@@ -651,16 +668,28 @@ async function renderPhotos(body) {
     renderPhotos(body);
   };
 
+  const FIELDS = [
+    ["title", "Title", "input"],
+    ["caption", "Description", "textarea"],
+    ["camera", "Camera (e.g. Sony A7 IV)", "input"],
+    ["lens", "Lens (e.g. 35mm f/1.8)", "input"],
+    ["settings", "Settings (e.g. f/1.8 · 1/250s · ISO 100)", "input"],
+  ];
   const items = rows.map((r, i) => {
-    const cap = h("input", { type: "text", placeholder: "Caption (optional)", "aria-label": `Caption for photo ${i + 1}` });
-    cap.value = r.caption || "";
-    cap.addEventListener("change", async () => {
-      const res = await sb.from("photos").update({ caption: cap.value.trim() }).eq("id", r.id).select();
-      status.textContent = res.error || !res.data?.length ? "Couldn't save caption: " + (res.error?.message || "not allowed") : "Caption saved ✓";
+    const inputs = FIELDS.map(([k, label, tag]) => {
+      const el = tag === "textarea" ? h("textarea", { rows: 2 }) : h("input", { type: "text" });
+      el.placeholder = label; el.setAttribute("aria-label", `${label} — photo ${i + 1}`);
+      el.value = r[k] || "";
+      el.addEventListener("change", async () => {
+        const res = await sb.from("photos").update({ [k]: el.value.trim() }).eq("id", r.id).select();
+        status.textContent = res.error || !res.data?.length ? "Couldn't save: " + (res.error?.message || "not allowed") : "Saved ✓";
+        if (!res.error && res.data?.length) r[k] = el.value.trim();
+      });
+      return el;
     });
-    return h("div", { class: "img-item" },
+    return h("div", { class: "img-item photo-edit" },
       h("img", { src: r.image_url, alt: `Photo ${i + 1}`, loading: "lazy" }),
-      cap,
+      ...inputs,
       h("div", { class: "img-tools" },
         iconBtn("←", "Move earlier", () => move(i, -1), i === 0),
         iconBtn("→", "Move later", () => move(i, 1), i === rows.length - 1),
@@ -670,8 +699,8 @@ async function renderPhotos(body) {
   body.replaceChildren(
     h("div", { class: "field" },
       h("span", {}, "Add photos (you can select several at once)"), file, status,
-      h("small", { class: "sub" }, "Large photos are resized automatically to 2400 px on the long side. New photos appear first; use ← → to reorder.")),
-    rows.length ? h("div", { class: "img-list" }, items) : h("p", { class: "sub" }, "No photos yet. Choose some above."));
+      h("small", { class: "sub" }, "Camera, lens and settings are filled in automatically from the photo's EXIF data when it has any. You can edit them. Large photos are resized to 2400 px on the long side. New photos appear first; use ← → to reorder.")),
+    rows.length ? h("div", { class: "img-list photo-list" }, items) : h("p", { class: "sub" }, "No photos yet. Choose some above."));
 }
 
 async function renderList(body, key) {

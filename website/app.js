@@ -1,5 +1,5 @@
 import { getClient, isConfigured, CV_TYPES, h, safeUrl, projectUrl, fmtPeriod, sortProjects, sortCv } from "./db.js";
-import { setupChrome, hideMissingNav, reveal, initials, renderSidebar, initDrawer, cleanHashNav, maintenanceGate, initCursorTrail } from "./site.js";
+import { setupChrome, hideMissingNav, reveal, initials, renderSidebar, initDrawer, cleanHashNav, maintenanceGate } from "./site.js";
 
 const app = document.getElementById("app");
 initDrawer();
@@ -82,26 +82,45 @@ function projectSection(id, title, list, emptyText) {
     list.length ? grid : h("p", { class: "sub empty-note" }, emptyText));
 }
 
-// ---------- Photography: galeri + lightbox ----------
+// ---------- Photography: feed 1:1 + lightbox ----------
+// Info foto: judul, deskripsi (kolom "caption"), kamera + lensa, dan setting.
+function photoMeta(x) {
+  return {
+    title: (x.title || "").trim(),
+    desc: (x.caption || "").trim(),
+    gear: [x.camera, x.lens].map(v => (v || "").trim()).filter(Boolean).join(" · "),
+    settings: (x.settings || "").trim(),
+  };
+}
+
+function metaNodes(m) {
+  return [
+    m.title ? h("strong", { class: "pi-title" }, m.title) : null,
+    m.desc ? h("span", { class: "pi-desc" }, m.desc) : null,
+    m.gear ? h("span", { class: "pi-gear" }, m.gear) : null,
+    m.settings ? h("span", { class: "pi-gear" }, m.settings) : null,
+  ].filter(Boolean);
+}
+
 function photoSection(photos) {
   const list = photos.filter(x => safeUrl(x.image_url));
   if (!list.length) return null;
   let cur = 0, opener = null;
   const img = h("img", { alt: "" });
-  const cap = h("p", { class: "lb-cap" });
+  const info = h("div", { class: "lb-info" });
   const count = h("span", { class: "lb-count" });
   const btn = (cls, label, text, fn) => h("button", { type: "button", class: "lb-btn " + cls, "aria-label": label, onclick: e => { e.stopPropagation(); fn(); } }, text);
   const lb = h("div", { class: "lightbox", role: "dialog", "aria-modal": "true", "aria-label": "Photo viewer", hidden: true, onclick: () => close() },
     btn("lb-close", "Close", "✕", () => close()),
     btn("lb-prev", "Previous photo", "‹", () => go(-1)),
     btn("lb-next", "Next photo", "›", () => go(1)),
-    h("figure", { onclick: e => e.stopPropagation() }, img, h("figcaption", {}, cap, count)));
+    h("figure", { onclick: e => e.stopPropagation() }, img, h("figcaption", {}, info, count)));
   const show = i => {
     cur = (i + list.length) % list.length;
-    const x = list[cur];
+    const x = list[cur], m = photoMeta(x);
     img.src = safeUrl(x.image_url);
-    img.alt = x.caption || `Photo ${cur + 1}`;
-    cap.textContent = x.caption || "";
+    img.alt = m.title || m.desc || `Photo ${cur + 1}`;
+    info.replaceChildren(...metaNodes(m));
     count.textContent = `${cur + 1} / ${list.length}`;
   };
   const go = d => show(cur + d);
@@ -121,9 +140,12 @@ function photoSection(photos) {
     document.removeEventListener("keydown", onKey);
     opener?.focus();
   }
-  const grid = h("div", { class: "photo-grid" }, list.map((x, i) =>
-    h("button", { type: "button", class: "photo reveal", "aria-label": x.caption ? `Open photo: ${x.caption}` : `Open photo ${i + 1}`, onclick: e => open(i, e.currentTarget) },
-      h("img", { src: safeUrl(x.image_url), alt: x.caption || "", loading: "lazy", decoding: "async" }))));
+  const grid = h("div", { class: "photo-grid" }, list.map((x, i) => {
+    const m = photoMeta(x), nodes = metaNodes(m);
+    return h("button", { type: "button", class: "photo reveal", "aria-label": m.title ? `Open photo: ${m.title}` : `Open photo ${i + 1}`, onclick: e => open(i, e.currentTarget) },
+      h("img", { src: safeUrl(x.image_url), alt: m.title || m.desc || "", loading: "lazy", decoding: "async" }),
+      nodes.length ? h("span", { class: "photo-info" }, nodes) : null);
+  }));
   return h("section", { class: "work", id: "photography", "aria-labelledby": "photography-title" },
     h("h2", { class: "sec-title reveal", id: "photography-title" }, "Photography", h("sup", {}, String(list.length))),
     grid, lb);
@@ -208,7 +230,6 @@ load()
   .then(async data => {
     if (await maintenanceGate(await getClient(), data.profile)) return;
     render(data);
-    initCursorTrail({ enabled: data.profile.cursor_effect !== false });
   })
   .catch(e => {
   app.replaceChildren(h("p", { class: "sub", style: "padding:96px 0" }, "Failed to load: " + (e.message || e)));

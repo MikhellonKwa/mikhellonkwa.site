@@ -1,5 +1,5 @@
 import { getClient, h, safeUrl, projectUrl } from "./db.js";
-import { setupChrome, reveal, paragraphs, renderSidebar, initDrawer, maintenanceGate, initCursorTrail } from "./site.js";
+import { setupChrome, reveal, paragraphs, renderSidebar, initDrawer, maintenanceGate } from "./site.js";
 
 const app = document.getElementById("app");
 initDrawer();
@@ -244,7 +244,6 @@ load()
   .then(async data => {
     if (await maintenanceGate(await getClient(), data.profile)) return;
     render(data);
-    initCursorTrail({ enabled: data.profile.cursor_effect !== false });
   })
   .catch(e => {
   app.replaceChildren(h("p", { class: "sub", style: "padding:96px 0" }, "Failed to load: " + (e.message || e)));

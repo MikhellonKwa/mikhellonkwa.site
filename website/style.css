@@ -345,13 +345,6 @@ body.maint { display: grid; place-items: center; min-height: 100vh; padding: 24p
 .ba-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
 .ba:focus-within .ba-knob { outline: 2px solid #fff; outline-offset: 3px; }
 
-/* ---------- Efek kursor "milk trail" ---------- */
-#cursor-trail {
-  position: fixed; inset: 0; width: 100vw; height: 100vh;
-  pointer-events: none; z-index: 9999;
-  filter: url(#trail-goo); mix-blend-mode: difference;
-}
-
 /* ---------- Animasi masuk (halus) ---------- */
 .reveal { opacity: 0; transform: translateY(12px); transition: opacity .4s var(--ease), transform .4s var(--ease); }
 .reveal.in { opacity: 1; transform: none; }
@@ -365,16 +358,29 @@ body.maint { display: grid; place-items: center; min-height: 100vh; padding: 24p
   .intro { padding: 48px 0 48px; }
 }
 
-/* ---------- Photography ---------- */
-.photo-grid { columns: 3 260px; column-gap: 12px; }
-.photo { display: block; width: 100%; margin: 0 0 12px; padding: 0; border: 0; background: var(--line); border-radius: 4px; overflow: hidden; cursor: zoom-in; break-inside: avoid; }
-.photo img { display: block; width: 100%; height: auto; transition: opacity .25s, transform .4s; }
-.photo:hover img, .photo:focus-visible img { opacity: .85; transform: scale(1.015); }
+/* ---------- Photography: feed persegi 1:1 ---------- */
+.photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.photo { position: relative; display: block; width: 100%; aspect-ratio: 1 / 1; padding: 0; border: 0; background: var(--line); overflow: hidden; cursor: zoom-in; text-align: left; color: #fff; }
+.photo > img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .5s var(--ease, ease); }
+.photo-info { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 14px; background: linear-gradient(to top, rgba(0,0,0,.82) 0%, rgba(0,0,0,.45) 55%, rgba(0,0,0,0) 100%); opacity: 0; transition: opacity .25s; pointer-events: none; }
+.pi-title { font-size: 1rem; font-weight: 500; line-height: 1.25; }
+.pi-desc { font-size: .85rem; line-height: 1.4; color: #ddd; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.pi-gear { font-size: .75rem; color: #aaa; font-variant-numeric: tabular-nums; }
+.pi-title + .pi-desc, .pi-desc + .pi-gear, .pi-title + .pi-gear { margin-top: 2px; }
+.photo:focus-visible .photo-info { opacity: 1; }
+.photo:focus-visible > img { transform: scale(1.03); }
+@media (hover: hover) {
+  .photo:hover .photo-info { opacity: 1; }
+  .photo:hover > img { transform: scale(1.03); }
+}
 .lightbox { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.92); display: flex; align-items: center; justify-content: center; padding: 56px 64px; }
 .lightbox[hidden] { display: none; }
 .lightbox figure { margin: 0; max-width: 100%; max-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; cursor: default; }
-.lightbox img { max-width: 100%; max-height: calc(100vh - 150px); object-fit: contain; }
-.lightbox figcaption { color: #ddd; font-size: .9rem; text-align: center; display: grid; gap: 4px; }
+.lightbox img { max-width: 100%; max-height: calc(100vh - 190px); object-fit: contain; }
+.lightbox figcaption { color: #ddd; font-size: .9rem; text-align: center; display: grid; gap: 6px; max-width: 70ch; }
+.lb-info { display: grid; gap: 3px; }
+.lb-info .pi-title { font-size: 1.05rem; color: #fff; }
+.lb-info .pi-desc { display: block; -webkit-line-clamp: unset; white-space: pre-line; }
 .lb-count { color: #888; font-size: .8rem; font-variant-numeric: tabular-nums; }
 .lb-btn { position: absolute; background: none; border: 0; color: #fff; font-size: 2.2rem; line-height: 1; width: 48px; height: 48px; cursor: pointer; opacity: .75; }
 .lb-btn:hover, .lb-btn:focus-visible { opacity: 1; }
@@ -382,7 +388,7 @@ body.maint { display: grid; place-items: center; min-height: 100vh; padding: 24p
 .lb-prev { left: 8px; top: 50%; transform: translateY(-50%); }
 .lb-next { right: 8px; top: 50%; transform: translateY(-50%); }
 body.lb-open { overflow: hidden; }
-@media (max-width: 560px) { .photo-grid { columns: 2 140px; column-gap: 8px; } .photo { margin-bottom: 8px; } .lightbox { padding: 56px 8px; } }
+@media (max-width: 560px) { .photo-grid { gap: 3px; } .lightbox { padding: 56px 8px; } }
 
 /* Contact di sidebar (di bawah menu) */
 .side-contact { margin: 28px 12px 0; padding-top: 18px; border-top: 1px solid var(--line); display: grid; gap: 6px; }
