@@ -1,4 +1,4 @@
-import { icon, pickIcon } from "../icons.js";
+import { icon, pickIcon, hasIcon, ICON_CHOICES } from "../icons.js";
 import { getClient, isConfigured, CV_TYPES, BUCKET, h, slugify, projectUrl, MONTHS, fmtPeriod, sortProjects, sortCv } from "../db.js";
 
 const root = document.getElementById("admin");
@@ -141,13 +141,16 @@ function linkListField(f, v, row) {
     const url = h("input", { type: "url", placeholder: "https://…", "aria-label": `Link ${i + 1} URL` });
     url.value = it.url || "";
     const ic = h("span", { class: "link-ic", "aria-hidden": "true" });
-    const paintIcon = () => ic.replaceChildren(icon(pickIcon(it.label, it.url)));
+    const iconSel = f.toggle ? h("select", { "aria-label": `Link ${i + 1} icon`, title: "Icon: Auto picks it from the address" },
+      option("", "Icon: auto"), ICON_CHOICES.map(([k, name]) => option(k, name))) : null;
+    if (iconSel) { iconSel.value = hasIcon(it.icon) ? it.icon : ""; iconSel.addEventListener("change", () => { it.icon = iconSel.value; paintIcon(); }); }
+    const paintIcon = () => ic.replaceChildren(icon(hasIcon(it.icon) ? it.icon : pickIcon(it.label, it.url)));
     label.addEventListener("input", paintIcon);
     url.addEventListener("input", () => { it.url = url.value; paintIcon(); });
     paintIcon();
     const show = f.toggle ? h("label", { class: "check link-show", title: "Untick to hide this link on the website" },
       h("input", { type: "checkbox", checked: !it.hidden, onchange: e => { it.hidden = !e.target.checked; } }), "Show") : null;
-    return h("div", { class: "link-row" + (f.toggle ? " with-toggle" : "") }, ...(f.toggle ? [ic] : []), label, url, show,
+    return h("div", { class: "link-row" + (f.toggle ? " with-toggle" : "") }, ...(f.toggle ? [ic] : []), label, url, iconSel, show,
       iconBtn("↑", "Move up", () => swap(i, i - 1), i === 0),
       iconBtn("✕", "Remove link", () => { items.splice(i, 1); draw(); }));
   }) : [h("p", { class: "sub" }, "No links yet.")]));
@@ -159,11 +162,11 @@ function linkListField(f, v, row) {
   return {
     node: group(f.label, list, h("div", {}, add), f.hint ? h("small", {}, f.hint) : null),
     get: () => items
-      .map(it => ({ label: (it.label || "").trim(), url: (it.url || "").trim(), hidden: !!it.hidden }))
+      .map(it => ({ label: (it.label || "").trim(), url: (it.url || "").trim(), hidden: !!it.hidden, icon: hasIcon(it.icon) ? it.icon : "" }))
       .filter(it => it.url)
       .map(it => {
         if (!/^(https?:\/\/|mailto:)/i.test(it.url)) throw new Error(`Link "${it.url}" must start with https://`);
-        return { label: it.label || hostLabel(it.url), url: it.url, ...(f.toggle && it.hidden ? { hidden: true } : {}) };
+        return { label: it.label || hostLabel(it.url), url: it.url, ...(f.toggle && it.hidden ? { hidden: true } : {}), ...(f.toggle && it.icon ? { icon: it.icon } : {}) };
       }),
   };
 }

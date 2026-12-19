@@ -16,6 +16,21 @@ const ICONS = {
   telegram: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
   figma: '<path d="M5 5.5A3.5 3.5 0 0 1 8.5 2H12v7H8.5A3.5 3.5 0 0 1 5 5.5z"/><path d="M12 2h3.5a3.5 3.5 0 1 1 0 7H12z"/><path d="M12 12.5a3.5 3.5 0 1 1 7 0 3.5 3.5 0 1 1-7 0z"/><path d="M5 19.5A3.5 3.5 0 0 1 8.5 16H12v3.5a3.5 3.5 0 1 1-7 0z"/><path d="M5 12.5A3.5 3.5 0 0 1 8.5 9H12v7H8.5A3.5 3.5 0 0 1 5 12.5z"/>',
   globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  twitch: '<path d="M21 2H3v16h5v4l4-4h5l4-4V2z"/><path d="M11 11V7M16 11V7"/>',
+  gitlab: '<path d="m22 13.29-3.33-10a.42.42 0 0 0-.14-.18.38.38 0 0 0-.22-.11.39.39 0 0 0-.23.07.42.42 0 0 0-.14.18l-2.26 6.67H8.32L6.1 3.26a.42.42 0 0 0-.1-.18.38.38 0 0 0-.26-.08.39.39 0 0 0-.23.07.42.42 0 0 0-.14.18L2 13.29a.74.74 0 0 0 .27.83L12 21l9.69-6.88a.71.71 0 0 0 .31-.83Z"/>',
+  codepen: '<polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/><line x1="12" x2="12" y1="22" y2="15.5"/><polyline points="22 8.5 12 15.5 2 8.5"/><polyline points="2 15.5 12 8.5 22 15.5"/><line x1="12" x2="12" y1="2" y2="8.5"/>',
+  slack: '<rect width="3" height="8" x="13" y="2" rx="1.5"/><path d="M19 8.5V10h1.5A1.5 1.5 0 1 0 19 8.5"/><rect width="3" height="8" x="8" y="14" rx="1.5"/><path d="M5 15.5V14H3.5A1.5 1.5 0 1 0 5 15.5"/><rect width="8" height="3" x="14" y="13" rx="1.5"/><path d="M15.5 19H14v1.5a1.5 1.5 0 1 0 1.5-1.5"/><rect width="8" height="3" x="2" y="8" rx="1.5"/><path d="M8.5 5H10V3.5A1.5 1.5 0 1 0 8.5 5"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  play: '<circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>',
+  scholar: '<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+  pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  discord: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  threads: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>',
+  coffee: '<path d="M10 2v2M14 2v2M6 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/>',
+  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  shop: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+  rss: '<path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/>',
+  mappin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
   ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   book: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
@@ -43,16 +58,38 @@ export function icon(name, cls) {
 const BRANDS = [
   ["linkedin", /linkedin\.com/], ["instagram", /instagram\.com|instagr\.am/], ["github", /github\.com|github\.io/],
   ["facebook", /facebook\.com|fb\.com|fb\.me/], ["x", /(^|\.)x\.com|twitter\.com/], ["youtube", /youtube\.com|youtu\.be/],
-  ["tiktok", /tiktok\.com/], ["behance", /behance\.net/], ["dribbble", /dribbble\.com/], ["telegram", /t\.me|telegram\./],
+  ["tiktok", /tiktok\.com/], ["behance", /behance\.net/], ["dribbble", /dribbble\.com/], ["telegram", /(^|\.)t\.me|telegram\./],
   ["figma", /figma\.com/], ["whatsapp", /wa\.me|whatsapp\.com/],
+  ["twitch", /twitch\.tv/], ["gitlab", /gitlab\.com/], ["codepen", /codepen\.io/], ["slack", /slack\.com/],
+  ["music", /spotify\.com|soundcloud\.com|music\.apple\.com|bandcamp\.com/], ["play", /vimeo\.com/],
+  ["scholar", /scholar\.google|researchgate\.net|academia\.edu|orcid\.org|scopus\.com|sciencedirect\.com|semanticscholar\.org|sinta\.kemdiktisaintek|garuda\.kemdikbud/],
+  ["pen", /medium\.com|substack\.com|wordpress\.com|blogspot\.com|tumblr\.com|dev\.to|hashnode\./],
+  ["discord", /discord\.(com|gg)/], ["threads", /threads\.(net|com)/],
+  ["coffee", /ko-fi\.com|buymeacoffee\.com/], ["heart", /patreon\.com|saweria\.co|trakteer\.id|kitabisa\.com/],
+  ["shop", /tokopedia\.com|shopee\.|etsy\.com|bukalapak\.com|gumroad\.com/],
+  ["mappin", /maps\.google|maps\.app\.goo\.gl|goo\.gl\/maps|g\.page/],
 ];
+
+const BY_LABEL = ["linkedin", "instagram", "github", "facebook", "youtube", "tiktok", "behance", "dribbble", "telegram", "figma", "whatsapp", "twitch", "gitlab", "codepen", "slack", "discord", "threads"];
 export function pickIcon(label, url) {
   const u = (url || "").trim().toLowerCase();
   if (u.startsWith("mailto:")) return "mail";
   let host = "";
   try { host = new URL(u).hostname.replace(/^www\./, ""); } catch { /* bukan URL */ }
   for (const [k, re] of BRANDS) if (re.test(host)) return k;
-  const l = (label || "").toLowerCase();
-  for (const [k] of BRANDS) if (l.includes(k) || (k === "x" && /^(x|twitter)$/.test(l.trim()))) return k;
-  return "link";
+  const l = (label || "").toLowerCase().trim();
+  if (/^(x|twitter)$/.test(l)) return "x";
+  return BY_LABEL.find(k => l.includes(k)) || "link";
 }
+
+// Pilihan ikon manual di admin (untuk situs yang tidak dikenali otomatis).
+export const ICON_CHOICES = [
+  ["link", "Link"], ["globe", "Website"], ["mail", "Email"], ["cv", "Document / CV"], ["scholar", "Academic / Scholar"],
+  ["pen", "Blog / Writing"], ["music", "Music"], ["play", "Video"], ["shop", "Shop"], ["heart", "Support / Donate"],
+  ["coffee", "Coffee / Tip jar"], ["mappin", "Location"], ["rss", "Feed"],
+  ["linkedin", "LinkedIn"], ["instagram", "Instagram"], ["github", "GitHub"], ["facebook", "Facebook"], ["x", "X / Twitter"],
+  ["youtube", "YouTube"], ["tiktok", "TikTok"], ["behance", "Behance"], ["dribbble", "Dribbble"], ["telegram", "Telegram"],
+  ["figma", "Figma"], ["whatsapp", "WhatsApp"], ["twitch", "Twitch"], ["gitlab", "GitLab"], ["codepen", "CodePen"],
+  ["slack", "Slack"], ["discord", "Discord"], ["threads", "Threads"],
+];
+export const hasIcon = name => ICON_CHOICES.some(([k]) => k === name);

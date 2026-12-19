@@ -1,5 +1,5 @@
 import { h, safeUrl } from "./db.js";
-import { icon, pickIcon } from "./icons.js";
+import { icon, pickIcon, hasIcon } from "./icons.js";
 
 // Bagian yang sama di semua halaman: sidebar, menu HP, footer, animasi.
 
@@ -9,9 +9,9 @@ export function profileLinks(p) {
   const cv = safeUrl(p.cv_url);
   if (cv) items.push({ label: "CV", url: cv, icon: "cv" });
   const links = (p.links || [])
-    .map(l => ({ label: l.label || l.url, url: safeUrl(l.url), hidden: !!l.hidden }))
+    .map(l => ({ label: l.label || l.url, url: safeUrl(l.url), hidden: !!l.hidden, pick: hasIcon(l.icon) ? l.icon : "" }))
     .filter(l => l.url && !l.hidden)
-    .map(l => ({ ...l, icon: pickIcon(l.label, l.url) }));
+    .map(l => ({ ...l, icon: l.pick || pickIcon(l.label, l.url) }));
   if (p.email) links.splice(1, 0, { label: "Email", url: "mailto:" + p.email, icon: "mail" });
   return [...items, ...links];
 }
