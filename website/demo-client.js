@@ -17,6 +17,7 @@ function seed() {
     profile: [{ id: 1, ...DEMO.profile }],
     projects: DEMO.projects.map((p, i) => ({ sort: i, kind: "work", created_at: now(), ...p })),
     photos: [],
+    posts: [],
     cv_items: DEMO.cv.map((c, i) => ({ id: "c" + (i + 1), sort: i, created_at: now(), ...c })),
   };
 }
@@ -24,6 +25,7 @@ function seed() {
 let store;
 try { store = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { store = seed(); }
 store.photos ||= [];
+store.posts ||= [];
 const persist = () => localStorage.setItem(KEY, JSON.stringify(store));
 
 export function resetDemo() { localStorage.removeItem(KEY); }

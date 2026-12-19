@@ -1,5 +1,5 @@
 import { icon, pickIcon, hasIcon, ICON_CHOICES } from "../icons.js";
-import { getClient, isConfigured, CV_TYPES, BUCKET, h, slugify, projectUrl, MONTHS, fmtPeriod, sortProjects, sortCv } from "../db.js";
+import { getClient, isConfigured, CV_TYPES, BUCKET, h, slugify, projectUrl, postUrl, MONTHS, fmtPeriod, sortProjects, sortCv } from "../db.js";
 
 const root = document.getElementById("admin");
 const sb = await getClient();
@@ -32,6 +32,17 @@ const projectFields = research => [
   { k: "blocks", label: "Project page content", type: "blocks" },
 ].filter(Boolean);
 
+const POST_FIELDS = [
+  { k: "title", label: "Title", req: true },
+  { k: "hidden", label: "Status", type: "visibility", labels: ["Published (visible on the website)", "Draft (only you can see it)"], hint: "Keep it as Draft while you are still writing. Switch to Published when it's ready." },
+  { k: "published_on", label: "Date", type: "date", hint: "Posts are sorted automatically, newest date first." },
+  { k: "slug", label: "Page address", type: "slug", base: "mikhellonkwa.site/blog/", hint: "Leave empty to generate it from the title. Lowercase letters, numbers and - only." },
+  { k: "excerpt", label: "Short summary", type: "textarea", rows: 3, hint: "Shown under the title in the blog list and at the top of the post." },
+  { k: "tags", label: "Tags", type: "tags", hint: "Separate with commas." },
+  { k: "cover_url", label: "Cover image", type: "file", accept: "image/*", folder: "blog", hint: "Shown at the top of the post. Optional." },
+  { k: "blocks", label: "Post content", type: "blocks", hint: "Write like a blog: add Text and Heading blocks, and drop in images, galleries, videos or before/after whenever you want. Reorder with ↑ ↓." },
+];
+
 const CV_FIELDS = [
   { k: "type", label: "Section", type: "select", options: CV_TYPES },
   { k: "title", label: "Company / Institution", req: true, hint: "e.g. ALIEN Design Consultant, Universitas Indonesia, IAI. Positions with exactly the same name are grouped as one career path on the website." },
@@ -45,10 +56,14 @@ const LISTS = {
   design: { table: "projects", kind: "work", fields: projectFields(false), noun: "design project", sort: sortProjects },
   research: { table: "projects", kind: "research", fields: projectFields(true), noun: "research", sort: sortProjects },
   cv: { table: "cv_items", fields: CV_FIELDS, noun: "entry", sort: sortCv },
+  blog: { table: "posts", fields: POST_FIELDS, noun: "post", defaults: { hidden: true, published_on: new Date().toISOString().slice(0, 10) },
+    sort: list => [...list].sort((a, b) => (b.published_on || "").localeCompare(a.published_on || "") || (b.created_at || "").localeCompare(a.created_at || "")) },
 };
 
 const SUMMARY = {
   projects: r => [r.hidden ? "HIDDEN" : null, r.year, r.location, r.role, r.pdf_url ? "PDF" : null, (r.tags || []).join(", "), r.slug ? "/project/" + r.slug : null,
+    Array.isArray(r.blocks) && r.blocks.length ? `${r.blocks.length} content block${r.blocks.length > 1 ? "s" : ""}` : null],
+  posts: r => [r.hidden ? "DRAFT" : "PUBLISHED", r.published_on, (r.tags || []).join(", "), r.slug ? "/blog/" + r.slug : null,
     Array.isArray(r.blocks) && r.blocks.length ? `${r.blocks.length} content block${r.blocks.length > 1 ? "s" : ""}` : null],
   cv_items: r => [CV_TYPES.find(([k]) => k === r.type)?.[1], r.org, fmtPeriod(r.start_ym, r.end_ym) || r.period],
 };
@@ -78,6 +93,7 @@ function mustChange(data) {
 function parse(f, raw) {
   if (f.type === "tags") return raw.split(",").map(s => s.trim()).filter(Boolean);
   if (f.type === "number") return parseInt(raw, 10) || 0;
+  if (f.type === "date") return raw || new Date().toISOString().slice(0, 10);
   if (f.type === "visibility") return raw === "hidden";
   return raw.trim();
 }
@@ -182,7 +198,7 @@ function field(f, v, row) {
     input = h("input", { type: "text", placeholder: "generated from the title", spellcheck: "false" });
     input.value = v ?? "";
     const show = h("small", { class: "slug-preview" });
-    const upd = () => { show.textContent = "mikhellonkwa.site/project/" + (slugify(input.value) || "…"); };
+    const upd = () => { show.textContent = (f.base || "mikhellonkwa.site/project/") + (slugify(input.value) || "…"); };
     input.addEventListener("input", upd);
     upd();
     return {
@@ -198,7 +214,7 @@ function field(f, v, row) {
     input = h("select", {}, f.options.map(([val, label]) => option(val, label)));
     input.value = v ?? f.options[0][0];
   } else if (f.type === "visibility") {
-    input = h("select", {}, option("shown", "Shown on website"), option("hidden", "Hidden"));
+    input = h("select", {}, option("shown", f.labels?.[0] || "Shown on website"), option("hidden", f.labels?.[1] || "Hidden"));
     input.value = v ? "hidden" : "shown";
   } else if (f.type === "year") {
     input = h("select", {}, option("", "—"), YEARS.map(y => option(y, y)));
@@ -252,6 +268,7 @@ function field(f, v, row) {
 
 // ---------- Content block editor (project page) ----------
 const BLOCK_TYPES = {
+  heading: { label: "Heading", make: () => ({ type: "heading", text: "", level: 2, size: "small" }) },
   text: { label: "Text", make: () => ({ type: "text", text: "", size: "small" }) },
   image: { label: "Image", make: () => ({ type: "image", url: "", caption: "", size: "normal" }) },
   gallery: { label: "Gallery", make: () => ({ type: "gallery", images: [], columns: 2, size: "normal" }) },
@@ -346,8 +363,16 @@ function imagesInput(obj) {
 
 function blockBody(b) {
   switch (b.type) {
+    case "heading": {
+      const lv = h("select", { "aria-label": "Heading size" }, option("2", "Large heading"), option("3", "Small heading"));
+      lv.value = String(b.level || 2);
+      lv.addEventListener("change", () => { b.level = +lv.value; });
+      return h("div", { class: "blk-body" }, group("Heading", bindText(b, "text", { label: "Heading" })), group("Size", lv));
+    }
     case "text":
-      return group("Text", bindText(b, "text", { area: true, rows: 6, label: "Text", placeholder: "Separate paragraphs with an empty line" }));
+      return h("div", { class: "blk-body" },
+        group("Text", bindText(b, "text", { area: true, rows: 8, label: "Text", placeholder: "Separate paragraphs with an empty line" })),
+        h("small", { class: "sub" }, "Blog formatting: **bold**, *italic*, [link text](https://…). Start lines with “- ” for a bullet list, “1. ” for a numbered list, or “> ” for a quote."));
     case "image":
       return h("div", { class: "blk-body" }, mediaInput(b, "url", { label: "Image" }), group("Caption", bindText(b, "caption", { label: "Caption" })));
     case "gallery": {
@@ -416,7 +441,7 @@ function blockEditor(f, value) {
   return {
     node: h("div", { class: "field blk-editor" },
       h("span", {}, f.label),
-      h("small", {}, "Build the project page however you like. Reorder with ↑ ↓ and set each block's width. Click Save when you're done."),
+      h("small", {}, f.hint || "Build the project page however you like. Reorder with ↑ ↓ and set each block's width. Click Save when you're done."),
       list, adders),
     get: () => clone(blocks),
   };
@@ -481,7 +506,7 @@ function showLogin(msg = "") {
 let currentTab = "profile";
 
 function showDashboard(session) {
-  const tabs = [["profile", "Profile"], ["design", "Design"], ["research", "Research"], ["photography", "Photography"], ["cv", "Personal Background"]];
+  const tabs = [["profile", "Profile"], ["design", "Design"], ["research", "Research"], ["photography", "Photography"], ["blog", "Blog"], ["cv", "Personal Background"]];
   const body = h("div", {});
   const nav = h("nav", { class: "tabs" },
     tabs.map(([k, label]) => h("button", { type: "button", "data-k": k, onclick: () => open(k) }, label)));
@@ -718,15 +743,13 @@ async function renderList(body, key) {
     const isNew = !row;
     formSlot.replaceChildren(h("div", { class: "form-box" },
       h("h3", {}, isNew ? (prefill ? `New position at ${prefill.title}` : `New ${conf.noun}`) : "Edit"),
-      buildForm(conf.fields, row || prefill || {}, async vals => {
+      buildForm(conf.fields, row || prefill || conf.defaults || {}, async vals => {
         if (conf.kind) vals.kind = conf.kind;
-        if (conf.table === "projects") {
-          vals.slug = slugify(vals.slug || vals.title) || null;
-          vals.url = vals.links?.[0]?.url || ""; // kolom lama, tetap diisi link pertama
-        }
+        if (conf.table === "projects" || conf.table === "posts") vals.slug = slugify(vals.slug || vals.title) || null;
+        if (conf.table === "projects") vals.url = vals.links?.[0]?.url || ""; // kolom lama, tetap diisi link pertama
         const q = isNew ? sb.from(conf.table).insert(vals) : sb.from(conf.table).update(vals).eq("id", row.id);
         const res = await q.select();
-        if (res.error?.code === "23505") throw new Error(`The address "${vals.slug}" is already used by another project. Choose a different page address.`);
+        if (res.error?.code === "23505") throw new Error(`The address "${vals.slug}" is already used by another ${conf.noun}. Choose a different page address.`);
         if (res.error) throw res.error;
         mustChange(res.data);
         renderList(body, key);
@@ -756,7 +779,9 @@ async function renderList(body, key) {
           h("div", { class: "sub" }, SUMMARY[conf.table](r).filter(Boolean).join(" · "))),
         h("div", { class: "row-actions" },
           conf.table === "projects" ? h("button", { class: "btn ghost sm", type: "button", title: r.hidden ? "Show this project on the website" : "Hide this project from the website", onclick: () => toggleHidden(r) }, r.hidden ? "Show" : "Hide") : null,
+          conf.table === "posts" ? h("button", { class: "btn ghost sm", type: "button", title: r.hidden ? "Publish this post on the website" : "Turn this post back into a draft", onclick: () => toggleHidden(r) }, r.hidden ? "Publish" : "Unpublish") : null,
           conf.table === "projects" ? h("a", { class: "btn ghost sm", href: projectUrl(r), target: "_blank", rel: "noopener" }, "View ↗") : null,
+          conf.table === "posts" ? h("a", { class: "btn ghost sm", href: postUrl(r), target: "_blank", rel: "noopener" }, r.hidden ? "Preview ↗" : "View ↗") : null,
           conf.table === "cv_items" ? h("button", { class: "btn ghost sm", type: "button", title: "Add a new position at the same company (e.g. promoted from Junior to Intermediate). Positions at the same company are grouped on the website.", onclick: () => openForm(null, { type: r.type, title: r.title }) }, "+ Promotion") : null,
           h("button", { class: "btn ghost sm", type: "button", onclick: () => openForm(r) }, "Edit"),
           h("button", { class: "btn ghost sm danger", type: "button", onclick: () => remove(r) }, "Delete"))))
@@ -765,7 +790,7 @@ async function renderList(body, key) {
   body.replaceChildren(
     h("div", { class: "list-head" },
       h("button", { class: "btn", type: "button", onclick: () => openForm(null) }, "+ Add"),
-      h("span", { class: "sub" }, conf.table === "projects" ? "Sorted automatically: newest year first." : "Sorted automatically: most recent first.")),
+      h("span", { class: "sub" }, conf.table === "projects" ? "Sorted automatically: newest year first." : conf.table === "posts" ? "Sorted automatically: newest date first." : "Sorted automatically: most recent first.")),
     formSlot,
     ...items);
 }

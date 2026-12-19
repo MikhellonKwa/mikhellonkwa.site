@@ -53,6 +53,22 @@ export function slugify(text) {
 export const projectUrl = p =>
   p.slug ? `/project/${encodeURIComponent(p.slug)}` : `/project.html?id=${encodeURIComponent(p.id)}`;
 
+// Alamat tulisan blog: /blog/<slug>
+export const postUrl = p => `/blog/${encodeURIComponent(p.slug || p.id)}`;
+
+// Perkiraan waktu baca (menit) dari blok teks sebuah tulisan.
+export function readMinutes(blocks) {
+  const words = (Array.isArray(blocks) ? blocks : [])
+    .filter(b => b && (b.type === "text" || b.type === "heading"))
+    .reduce((n, b) => n + ((b.text || "").trim().split(/\s+/).filter(Boolean).length), 0);
+  return Math.max(1, Math.round(words / 200));
+}
+// "2026-12-19" → "19 Dec 2026"
+export function fmtDate(d) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || "");
+  return m ? `${+m[3]} ${MONTHS[+m[2] - 1] || ""} ${m[1]}` : "";
+}
+
 let client;
 // Kalau config.js belum diisi → pakai mode demo (data di browser saja).
 export async function getClient() {

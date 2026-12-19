@@ -1,4 +1,4 @@
-import { getClient, isConfigured, CV_TYPES, h, safeUrl, projectUrl, fmtPeriod, sortProjects, sortCv } from "./db.js";
+import { getClient, isConfigured, CV_TYPES, h, safeUrl, projectUrl, postUrl, fmtPeriod, fmtDate, readMinutes, sortProjects, sortCv } from "./db.js";
 import { setupChrome, hideMissingNav, reveal, initials, renderSidebar, initDrawer, cleanHashNav, maintenanceGate } from "./site.js";
 
 const app = document.getElementById("app");
@@ -6,17 +6,19 @@ initDrawer();
 
 async function load() {
   const sb = await getClient();
-  const [p, pr, cv, ph] = await Promise.all([
+  const [p, pr, cv, ph, po] = await Promise.all([
     sb.from("profile").select("*").eq("id", 1).maybeSingle(),
     sb.from("projects").select("*").eq("hidden", false).order("created_at", { ascending: false }),
     sb.from("cv_items").select("*").order("created_at", { ascending: false }),
     // Tabel foto boleh belum ada: kalau error, bagian Photography saja yang disembunyikan.
     sb.from("photos").select("*").order("sort", { ascending: true }).order("created_at", { ascending: false }),
+    // Sama untuk blog: tabel belum ada → bagian Blog disembunyikan saja.
+    sb.from("posts").select("*").eq("hidden", false).order("published_on", { ascending: false }).order("created_at", { ascending: false }),
   ]);
   const err = p.error || pr.error || cv.error;
   if (err) throw err;
   // Urutan otomatis: tahun / periode terbaru di atas.
-  return { profile: p.data || {}, projects: sortProjects(pr.data || []), cv: sortCv(cv.data || []), photos: ph.error ? [] : (ph.data || []), demo: !isConfigured };
+  return { profile: p.data || {}, projects: sortProjects(pr.data || []), cv: sortCv(cv.data || []), photos: ph.error ? [] : (ph.data || []), posts: po.error ? [] : (po.data || []), demo: !isConfigured };
 }
 
 // "2027 | Jakarta, Indonesia"
@@ -151,6 +153,18 @@ function photoSection(photos) {
     grid, lb);
 }
 
+// ---------- Blog: daftar tulisan ----------
+function blogSection(posts) {
+  return h("section", { class: "work", id: "blog", "aria-labelledby": "blog-title" },
+    h("h2", { class: "sec-title reveal", id: "blog-title" }, "Blog", h("sup", {}, String(posts.length))),
+    h("div", { class: "post-list" }, posts.map(p => h("a", { class: "post-row reveal", href: postUrl(p) },
+      h("span", { class: "period" }, fmtDate(p.published_on)),
+      h("div", {},
+        h("p", { class: "t" }, p.title),
+        p.excerpt ? h("p", { class: "d" }, p.excerpt) : null,
+        h("p", { class: "post-meta" }, [...(p.tags || []).slice(0, 3), `${readMinutes(p.blocks)} min read`].join(" · ")))))));
+}
+
 // ---------- Blok about / cv / kontak ----------
 const block = (id, title, ...content) =>
   h("section", { class: "block", id }, h("h2", { class: "reveal" }, title), h("div", { class: "reveal" }, content));
@@ -207,7 +221,7 @@ function cvBlock(cv, skills) {
   return groups.length ? block("cv", "Experience", groups) : null;
 }
 
-function render({ profile: p, projects, cv, photos, demo }) {
+function render({ profile: p, projects, cv, photos, posts, demo }) {
   document.title = p.name || "Portofolio";
   setupChrome(p.name);
   renderSidebar(p);
@@ -217,6 +231,7 @@ function render({ profile: p, projects, cv, photos, demo }) {
     projectSection("design", "Design", projects.filter(x => !isResearch(x)), "No design projects yet."),
     projects.some(isResearch) ? projectSection("research", "Research", projects.filter(isResearch), "") : null,
     photos.length ? photoSection(photos) : null,
+    posts.length ? blogSection(posts) : null,
     cvBlock(cv, p.skills),
   ].filter(Boolean));
 

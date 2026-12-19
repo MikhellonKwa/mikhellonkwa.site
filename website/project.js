@@ -1,4 +1,4 @@
-import { getClient, h, safeUrl, projectUrl } from "./db.js";
+import { getClient, h, safeUrl, projectUrl, postUrl, fmtDate, readMinutes } from "./db.js";
 import { setupChrome, reveal, paragraphs, renderSidebar, initDrawer, maintenanceGate } from "./site.js";
 
 const app = document.getElementById("app");
@@ -12,6 +12,8 @@ const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 //   /project.html?id=<uuid>  (alamat lama, otomatis diganti ke alamat utama)
 // Alamat lain yang tidak ada → "Halaman tidak ditemukan".
 function route() {
+  const b = location.pathname.match(/^\/blog\/([^/]+)\/?$/);
+  if (b) return { post: decodeURIComponent(b[1]) };
   const m = location.pathname.match(/^\/project\/([^/]+)\/?$/);
   if (m) return { slug: decodeURIComponent(m[1]) };
   const id = new URLSearchParams(location.search).get("id");
@@ -22,6 +24,15 @@ function route() {
 async function load() {
   const r = route();
   const sb = await getClient();
+  if (r.post) {
+    const col = UUID.test(r.post) ? "id" : "slug";
+    const [prof, post] = await Promise.all([
+      sb.from("profile").select("*").eq("id", 1).maybeSingle(),
+      // Draft (hidden) hanya terbaca oleh admin yang login (diatur di database).
+      sb.from("posts").select("*").eq(col, r.post).maybeSingle(),
+    ]);
+    return { profile: prof.data || {}, post: post.error ? null : post.data, route: r };
+  }
   // id yang salah format → error dari database → dianggap "tidak ditemukan"
   const byId = id => sb.from("projects").select("*").eq("id", id).maybeSingle();
   const [prof, first] = await Promise.all([
@@ -109,8 +120,39 @@ function video(b) {
   return figure(media, b.caption);
 }
 
+// ---------- Teks tulisan blog (format ringan, aman: dibangun dari elemen, bukan HTML) ----------
+// **tebal**, *miring*, [teks](https://alamat), baris "- " jadi daftar, baris "> " jadi kutipan.
+function inline(text) {
+  const out = [];
+  const re = /\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|\[([^\]\n]+)\]\(([^)\s]+)\)/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    if (m[1] != null) out.push(h("strong", {}, m[1]));
+    else if (m[2] != null) out.push(h("em", {}, m[2]));
+    else {
+      const u = safeUrl(m[4]);
+      out.push(u ? h("a", { href: u, target: "_blank", rel: "noopener" }, m[3]) : m[0]);
+    }
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+function richText(text) {
+  return paragraphs(text).map(par => {
+    const lines = par.split("\n").map(l => l.trimEnd());
+    if (lines.every(l => /^[-*] /.test(l))) return h("ul", {}, lines.map(l => h("li", {}, inline(l.slice(2)))));
+    if (lines.every(l => /^\d+[.)] /.test(l))) return h("ol", {}, lines.map(l => h("li", {}, inline(l.replace(/^\d+[.)] /, "")))));
+    if (lines.every(l => /^> ?/.test(l))) return h("blockquote", {}, inline(lines.map(l => l.replace(/^> ?/, "")).join("\n")));
+    return h("p", {}, inline(par));
+  });
+}
+let richMode = false; // true saat menampilkan tulisan blog
+
 const RENDER = {
-  text: b => b.text ? h("div", { class: "prose" }, paragraphs(b.text).map(t => h("p", {}, t))) : null,
+  text: b => b.text ? h("div", { class: "prose" }, richMode ? richText(b.text) : paragraphs(b.text).map(t => h("p", {}, t))) : null,
+  heading: b => b.text ? h(+b.level === 3 ? "h3" : "h2", { class: "b-heading" }, b.text) : null,
   image: b => { const u = safeUrl(b.url); return u ? figure(img(u, b.caption || ""), b.caption) : null; },
   gallery: b => {
     const imgs = validImages(b.images);
@@ -137,7 +179,8 @@ function notFound(title) {
     h("div", { class: "detail-top" }, h("p", { class: "year" }, "404"), h("h1", {}, title))));
 }
 
-function render({ profile, project: p, route: r }) {
+function render({ profile, project: p, post, route: r }) {
+  if (r.post) return renderPost(profile, post, r);
   const name = profile.name;
   setupChrome(name);
   renderSidebar(profile, { base: "/" });
@@ -182,6 +225,30 @@ function render({ profile, project: p, route: r }) {
       h("dl", { class: "facts reveal" }, facts.map(([k, v]) => h("div", {}, h("dt", {}, k), h("dd", {}, v)))),
       h("div", { class: "prose reveal" }, desc.map(t => h("p", {}, t)))) : null,
     pdf ? h("div", { class: "blocks" }, pdfViewer(pdf, p.title)) : null,
+    blocks.length ? h("div", { class: "blocks" }, blocks) : null));
+  reveal();
+}
+
+// ---------- Halaman tulisan blog ----------
+function renderPost(profile, p, r) {
+  setupChrome(profile.name);
+  renderSidebar(profile, { base: "/" });
+  if (!p) return notFound("Post not found");
+  if (p.slug && location.pathname !== postUrl(p)) history.replaceState(null, "", postUrl(p));
+  document.title = `${p.title}${profile.name ? " — " + profile.name : ""}`;
+  richMode = true;
+  const blocks = (Array.isArray(p.blocks) ? p.blocks : []).map(renderBlock).filter(Boolean);
+  richMode = false;
+  const cover = safeUrl(p.cover_url);
+  const meta = [fmtDate(p.published_on), `${readMinutes(p.blocks)} min read`, ...(p.tags || [])].filter(Boolean).join(" · ");
+  app.replaceChildren(h("article", { class: "detail post" },
+    h("a", { class: "back", href: "/#blog" }, "← All posts"),
+    p.hidden ? h("p", { class: "notice draft-note", role: "status" }, "Draft: only you can see this because you are signed in as admin.") : null,
+    h("header", { class: "detail-top reveal" },
+      h("p", { class: "year" }, meta),
+      h("h1", {}, p.title),
+      p.excerpt ? h("p", { class: "lead" }, p.excerpt) : null),
+    cover ? h("div", { class: "detail-media reveal" }, h("img", { src: cover, alt: "" })) : null,
     blocks.length ? h("div", { class: "blocks" }, blocks) : null));
   reveal();
 }

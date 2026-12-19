@@ -16,7 +16,7 @@ export function profileLinks(p) {
   return [...items, ...links];
 }
 
-const SECTIONS = [["design", "Design", "grid"], ["research", "Research", "book"], ["photography", "Photography", "camera"], ["cv", "Experience", "briefcase"]];
+const SECTIONS = [["design", "Design", "grid"], ["research", "Research", "book"], ["photography", "Photography", "camera"], ["blog", "Blog", "pen"], ["cv", "Experience", "briefcase"]];
 
 export function renderSidebar(p, { base = "" } = {}) {
   const body = document.getElementById("side-body");
