@@ -424,8 +424,8 @@ h3.b-heading { font-size: 1.25rem; }
 .side-brand { gap: 10px; }
 .topbar .brand { display: inline-flex; align-items: center; gap: 10px; }
 .side-brand::before, .topbar .brand::before {
-  content: ""; width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%;
-  background: #fff url("logo.png") center / cover no-repeat;
+  content: ""; width: 34px; height: 34px; flex-shrink: 0;
+  background: url("logo-mark.png") center / contain no-repeat;
 }
 /* Dark mode (default): invert the logo; light mode keeps the original */
 .side-brand::before, .topbar .brand::before { filter: invert(1); }
