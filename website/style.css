@@ -419,3 +419,11 @@ h3.b-heading { font-size: 1.25rem; }
 .prose a:hover { text-decoration-color: var(--fg); }
 .prose strong { color: var(--fg); font-weight: 600; }
 .draft-note { margin: 0 0 16px; }
+
+/* Site logo */
+.side-brand { gap: 10px; }
+.topbar .brand { display: inline-flex; align-items: center; gap: 10px; }
+.side-brand::before, .topbar .brand::before {
+  content: ""; width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%;
+  background: #fff url("logo.png") center / cover no-repeat;
+}
