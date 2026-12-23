@@ -427,3 +427,6 @@ h3.b-heading { font-size: 1.25rem; }
   content: ""; width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%;
   background: #fff url("logo.png") center / cover no-repeat;
 }
+/* Dark mode (default): invert the logo; light mode keeps the original */
+.side-brand::before, .topbar .brand::before { filter: invert(1); }
+[data-theme="light"] .side-brand::before, [data-theme="light"] .topbar .brand::before { filter: none; }
