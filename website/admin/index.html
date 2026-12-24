@@ -37,6 +37,17 @@
 
     .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
     .topbar .right { display: flex; align-items: center; gap: 16px; font-size: .9rem; }
+    .wide .wrap, .wrap.wide, #app.wide, #root.wide { max-width: 980px; }
+    .layout-list { display: grid; gap: 8px; margin: 16px 0; }
+    .layout-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 130px auto auto auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--bg); }
+    .layout-row.off input[type="text"] { opacity: .45; }
+    .layout-row .grip { cursor: grab; color: var(--muted); text-align: center; user-select: none; touch-action: none; }
+    .layout-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .layout-devices { display: flex; gap: 8px; margin: 28px 0 10px; }
+    .layout-devices .active { border-color: var(--fg); color: var(--fg); }
+    .layout-stage { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; height: 640px; background: var(--line); }
+    .layout-stage iframe { display: block; border: 0; transform-origin: top left; background: #fff; }
+    @media (max-width: 560px) { .layout-row { grid-template-columns: 24px minmax(0, 1fr) auto auto; } }
     .tabs { display: flex; gap: 24px; margin: 36px 0 28px; border-bottom: 1px solid var(--line); }
     .tabs button {
       background: none; border: 0; color: var(--dim); font: inherit; font-size: .95rem;

@@ -1,3 +1,4 @@
+import { readLayout } from "../layout.js";
 import { icon, pickIcon, hasIcon, ICON_CHOICES } from "../icons.js";
 import { getClient, isConfigured, CV_TYPES, BUCKET, h, slugify, projectUrl, postUrl, MONTHS, fmtPeriod, sortProjects, sortCv } from "../db.js";
 
@@ -507,7 +508,7 @@ function showLogin(msg = "") {
 let currentTab = "profile";
 
 function showDashboard(session) {
-  const tabs = [["profile", "Profile"], ["design", "Design"], ["research", "Research"], ["photography", "Photography"], ["blog", "Blog"], ["cv", "Personal Background"]];
+  const tabs = [["profile", "Profile"], ["layout", "Layout"], ["design", "Design"], ["research", "Research"], ["photography", "Photography"], ["blog", "Blog"], ["cv", "Personal Background"]];
   const body = h("div", {});
   const nav = h("nav", { class: "tabs" },
     tabs.map(([k, label]) => h("button", { type: "button", "data-k": k, onclick: () => open(k) }, label)));
@@ -525,9 +526,105 @@ function showDashboard(session) {
     nav.querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.k === k));
     if (k === "profile") renderProfile(body);
     else if (k === "photography") renderPhotos(body);
-    else renderList(body, k);
+    else if (k === "layout") renderLayout(body);
+    root.classList.toggle("wide", k === "layout");
+    if (k === "layout" || k === "photography" || k === "profile") return;
+    renderList(body, k);
   }
-  open(LISTS[currentTab] || ["profile", "photography"].includes(currentTab) ? currentTab : "profile");
+  open(LISTS[currentTab] || ["profile", "photography", "layout"].includes(currentTab) ? currentTab : "profile");
+}
+
+// ---------- Layout halaman utama ----------
+async function renderLayout(body) {
+  body.replaceChildren(h("p", { class: "sub" }, "Loading…"));
+  const { data, error } = await sb.from("profile").select("*").eq("id", 1).maybeSingle();
+  if (error) return body.replaceChildren(errBox(error));
+  const canSave = !!data && "layout" in data;
+  let items = readLayout(data?.layout);
+  let dragFrom = null;
+
+  const value = () => ({ sections: items.map(x => ({ id: x.id, title: x.title, hidden: x.hidden, cols: x.cols })) });
+  const list = h("div", { class: "layout-list" });
+  const status = h("span", { class: "status" });
+  const frame = h("iframe", { src: "../?preview", title: "Preview of your website" });
+  const stage = h("div", { class: "layout-stage" }, frame);
+  const send = () => frame.contentWindow?.postMessage({ type: "layout", layout: value() }, location.origin);
+  const changed = () => { status.textContent = canSave ? "Not saved yet" : ""; send(); };
+
+  let device = 1200;
+  const fit = () => {
+    const scale = Math.min(1, stage.clientWidth / device);
+    frame.style.width = device + "px";
+    frame.style.height = 640 / scale + "px";
+    frame.style.transform = `scale(${scale})`;
+    frame.style.marginLeft = Math.max(0, (stage.clientWidth - device * scale) / 2) + "px";
+  };
+  const onMsg = e => {
+    if (!frame.isConnected) return window.removeEventListener("message", onMsg);
+    if (e.source === frame.contentWindow && e.data?.type === "preview-ready") send();
+  };
+  window.addEventListener("message", onMsg);
+  new ResizeObserver(fit).observe(stage);
+
+  const move = (from, to) => {
+    if (to < 0 || to >= items.length || from === to) return;
+    items.splice(to, 0, items.splice(from, 1)[0]);
+    draw(); changed();
+  };
+  function draw() {
+    list.replaceChildren(...items.map((x, i) => {
+      const title = h("input", { type: "text", "aria-label": "Section title", maxlength: "40" });
+      title.value = x.title;
+      title.addEventListener("input", () => { x.title = title.value; changed(); });
+      const show = h("input", { type: "checkbox" });
+      show.checked = !x.hidden;
+      show.addEventListener("change", () => { x.hidden = !show.checked; row.classList.toggle("off", x.hidden); changed(); });
+      let cols = h("span", {});
+      if (x.options) {
+        cols = h("select", { "aria-label": "Columns" }, x.options.map(([v, l]) => option(String(v), l)));
+        cols.value = String(x.cols);
+        cols.addEventListener("change", () => { x.cols = +cols.value; changed(); });
+      }
+      const grip = h("span", { class: "grip", title: "Drag to reorder", "aria-hidden": "true" }, "⠿");
+      const row = h("div", { class: "layout-row" + (x.hidden ? " off" : "") },
+        grip, title, cols,
+        h("label", { class: "link-show" }, show, "Show"),
+        iconBtn("↑", "Move up", () => move(i, i - 1), i === 0),
+        iconBtn("↓", "Move down", () => move(i, i + 1), i === items.length - 1));
+      // Baris hanya bisa diseret dari pegangannya, supaya teks judul tetap bisa diblok.
+      grip.addEventListener("pointerdown", () => { row.draggable = true; });
+      row.addEventListener("dragstart", e => { dragFrom = i; e.dataTransfer.setData("text/plain", x.id); e.dataTransfer.effectAllowed = "move"; });
+      row.addEventListener("dragend", () => { row.draggable = false; dragFrom = null; });
+      row.addEventListener("dragover", e => { if (dragFrom !== null) e.preventDefault(); });
+      row.addEventListener("drop", e => { e.preventDefault(); if (dragFrom !== null) move(dragFrom, i); });
+      return row;
+    }));
+  }
+
+  const save = h("button", { class: "btn", type: "button", disabled: !canSave, onclick: async () => {
+    status.textContent = "Saving…";
+    try {
+      const res = await sb.from("profile").update({ layout: value() }).eq("id", 1).select();
+      if (res.error) throw res.error;
+      mustChange(res.data);
+      status.textContent = "Saved ✓";
+    } catch (e) { status.textContent = "Couldn't save: " + e.message; }
+  } }, "Save layout");
+  const reset = h("button", { class: "btn ghost", type: "button", onclick: () => { items = readLayout(null); draw(); changed(); } }, "Back to default");
+  const devices = h("div", { class: "layout-devices" }, [["Laptop", 1200], ["Phone", 390]].map(([label, w]) =>
+    h("button", { type: "button", class: "btn ghost sm" + (w === device ? " active" : ""), onclick: e => {
+      device = w;
+      devices.querySelectorAll("button").forEach(b => b.classList.toggle("active", b === e.currentTarget));
+      fit();
+    } }, label)));
+
+  body.replaceChildren(
+    h("p", { class: "sub" }, "Drag ⠿ (or use ↑ ↓) to reorder the sections on your home page. Rename them, hide them or change the number of columns. The preview updates right away; visitors only see it after you click Save."),
+    canSave ? "" : h("div", { class: "notice" }, "You can try the preview, but saving needs one database column: run supabase-setup.sql."),
+    list,
+    h("div", { class: "layout-actions" }, save, reset, status),
+    devices, stage);
+  draw();
 }
 
 // Maintenance switch: saved the moment it's clicked.

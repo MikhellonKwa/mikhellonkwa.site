@@ -436,3 +436,15 @@ h3.b-heading { font-size: 1.25rem; }
 .sidebar::after, .topbar .brand::before { filter: invert(1); }
 [data-theme="light"] .sidebar::after, [data-theme="light"] .topbar .brand::before { filter: none; }
 [data-logo="color"] .sidebar::after, [data-logo="color"] .topbar .brand::before { filter: none; }
+
+/* ---------- Jumlah kolom pilihan (admin → Layout) ---------- */
+.has-cols.cols-1 .grid { grid-template-columns: minmax(0, 1fr); }
+.has-cols.cols-2 .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.has-cols.cols-3 .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.has-cols.cols-2 .photo-grid { grid-template-columns: repeat(2, 1fr); }
+.has-cols.cols-4 .photo-grid { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 560px) {
+  .has-cols .grid { grid-template-columns: minmax(0, 1fr); }
+  .has-cols.cols-4 .photo-grid { grid-template-columns: repeat(3, 1fr); }
+}
+html.preview .reveal { opacity: 1; transform: none; transition: none; }

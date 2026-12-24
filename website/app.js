@@ -1,5 +1,6 @@
 import { getClient, isConfigured, CV_TYPES, h, safeUrl, projectUrl, postUrl, fmtPeriod, fmtDate, readMinutes, sortProjects, sortCv } from "./db.js";
 import { setupChrome, hideMissingNav, reveal, initials, renderSidebar, initDrawer, cleanHashNav, maintenanceGate } from "./site.js";
+import { readLayout } from "./layout.js";
 
 const app = document.getElementById("app");
 initDrawer();
@@ -104,7 +105,7 @@ function metaNodes(m) {
   ].filter(Boolean);
 }
 
-function photoSection(photos) {
+function photoSection(photos, title) {
   const list = photos.filter(x => safeUrl(x.image_url));
   if (!list.length) return null;
   let cur = 0, opener = null;
@@ -149,14 +150,14 @@ function photoSection(photos) {
       nodes.length ? h("span", { class: "photo-info" }, nodes) : null);
   }));
   return h("section", { class: "work", id: "photography", "aria-labelledby": "photography-title" },
-    h("h2", { class: "sec-title reveal", id: "photography-title" }, "Photography", h("sup", {}, String(list.length))),
+    h("h2", { class: "sec-title reveal", id: "photography-title" }, title, h("sup", {}, String(list.length))),
     grid, lb);
 }
 
 // ---------- Blog: daftar tulisan ----------
-function blogSection(posts) {
+function blogSection(posts, title) {
   return h("section", { class: "work", id: "blog", "aria-labelledby": "blog-title" },
-    h("h2", { class: "sec-title reveal", id: "blog-title" }, "Blog", h("sup", {}, String(posts.length))),
+    h("h2", { class: "sec-title reveal", id: "blog-title" }, title, h("sup", {}, String(posts.length))),
     h("div", { class: "post-list" }, posts.map(p => h("a", { class: "post-row reveal", href: postUrl(p) },
       h("span", { class: "period" }, fmtDate(p.published_on)),
       h("div", {},
@@ -206,7 +207,7 @@ function careerRow(roles) {
         r.description ? h("p", { class: "d" }, r.description) : null)))));
 }
 
-function cvBlock(cv, skills) {
+function cvBlock(cv, skills, title) {
   const EN = { pengalaman: "Experience", pendidikan: "Education", organisasi: "Organizations", sertifikat: "Certificates & Awards" };
   const groups = CV_TYPES
     .map(([type, label]) => [EN[type] || label, cv.filter(c => c.type === type)])
@@ -218,7 +219,7 @@ function cvBlock(cv, skills) {
     groups.push(h("div", { class: "cv-group" }, h("h3", {}, "Skill"),
       h("div", { class: "chips" }, skills.map(s => h("span", { class: "chip" }, s)))));
   }
-  return groups.length ? block("cv", "Experience", groups) : null;
+  return groups.length ? block("cv", title, groups) : null;
 }
 
 function render({ profile: p, projects, cv, photos, posts, demo }) {
@@ -226,25 +227,46 @@ function render({ profile: p, projects, cv, photos, posts, demo }) {
   setupChrome(p.name);
   renderSidebar(p);
 
+  // Urutan, judul, tampil/sembunyi, dan jumlah kolom mengikuti pengaturan di admin (Layout).
+  const build = {
+    design: t => projectSection("design", t, projects.filter(x => !isResearch(x)), "No design projects yet."),
+    research: t => projects.some(isResearch) ? projectSection("research", t, projects.filter(isResearch), "") : null,
+    photography: t => photos.length ? photoSection(photos, t) : null,
+    blog: t => posts.length ? blogSection(posts, t) : null,
+    cv: t => cvBlock(cv, p.skills, t),
+  };
   app.replaceChildren(...[
     demo ? h("div", { class: "notice" }, "Demo mode: data is only stored in this browser.") : null,
-    projectSection("design", "Design", projects.filter(x => !isResearch(x)), "No design projects yet."),
-    projects.some(isResearch) ? projectSection("research", "Research", projects.filter(isResearch), "") : null,
-    photos.length ? photoSection(photos) : null,
-    posts.length ? blogSection(posts) : null,
-    cvBlock(cv, p.skills),
+    ...readLayout(p.layout).filter(x => !x.hidden).map(x => {
+      const el = build[x.id](x.title);
+      if (el && x.cols) { el.classList.add("has-cols", "cols-" + x.cols); }
+      return el;
+    }),
   ].filter(Boolean));
 
   hideMissingNav();
   reveal();
-  // Menu di halaman ini menggulir ke bagiannya tanpa menambah #… ke alamat.
-  cleanHashNav();
 }
+
+// Preview di admin (tab Layout): susunan yang belum disimpan dikirim lewat pesan.
+const isPreview = window.parent !== window && new URLSearchParams(location.search).has("preview");
 
 load()
   .then(async data => {
     if (await maintenanceGate(await getClient(), data.profile)) return;
     render(data);
+    if (isPreview) {
+      document.documentElement.classList.add("preview");
+      window.addEventListener("message", e => {
+        if (e.origin !== location.origin || e.data?.type !== "layout") return;
+        data.profile.layout = e.data.layout;
+        render(data);
+      });
+      window.parent.postMessage({ type: "preview-ready" }, location.origin);
+    } else {
+      // Menu di halaman ini menggulir ke bagiannya tanpa menambah #… ke alamat.
+      cleanHashNav();
+    }
   })
   .catch(e => {
   app.replaceChildren(h("p", { class: "sub", style: "padding:96px 0" }, "Failed to load: " + (e.message || e)));

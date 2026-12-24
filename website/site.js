@@ -1,3 +1,4 @@
+import { readLayout } from "./layout.js";
 import { h, safeUrl } from "./db.js";
 import { icon, pickIcon, hasIcon } from "./icons.js";
 
@@ -16,7 +17,6 @@ export function profileLinks(p) {
   return [...items, ...links];
 }
 
-const SECTIONS = [["design", "Design", "grid"], ["research", "Research", "book"], ["photography", "Photography", "camera"], ["blog", "Blog", "pen"], ["cv", "Experience", "briefcase"]];
 
 // ---------- Logo dari admin ----------
 // Kosong → logo bawaan (logo-mark.png). Alamatnya diingat di browser supaya
@@ -69,8 +69,8 @@ export function renderSidebar(p, { base = "" } = {}) {
       target: l.url.startsWith("mailto:") ? null : "_blank", rel: "noopener",
     }, icon(l.icon), h("span", {}, l.label), icon("ext", "ext"))),
     links.length ? h("div", { class: "side-sep", role: "separator" }) : null,
-    ...SECTIONS.map(([id, label, ic]) =>
-      h("a", { class: "side-link sec", href: base + "#" + id, "data-sec": id }, icon(ic), h("span", {}, label))),
+    ...readLayout(p.layout).filter(x => !x.hidden).map(x =>
+      h("a", { class: "side-link sec", href: base + "#" + x.id, "data-sec": x.id }, icon(x.icon), h("span", {}, x.title))),
     p.email ? h("div", { class: "side-contact" },
       h("p", { class: "side-contact-label" }, "Contact"),
       h("p", { class: "side-contact-big" }, "Hire me pls :)"),

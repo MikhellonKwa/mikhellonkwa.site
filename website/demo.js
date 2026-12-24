@@ -13,6 +13,7 @@ export const DEMO = {
       { label: "Instagram", url: "https://www.instagram.com/mikhellonkwa/" },
     ],
     logo_url: "",
+    layout: null,
     cv_url: "#cv", // contoh saja; nanti diganti PDF yang diupload dari admin
   },
   projects: [
