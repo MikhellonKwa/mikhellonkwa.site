@@ -149,10 +149,11 @@ export async function maintenanceGate(sb, profile) {
     }
   }
   const email = profile.email;
+  if ("logo_url" in profile) applyLogo(profile.logo_url);
   document.title = "Under maintenance" + (profile.name ? " — " + profile.name : "");
   document.body.className = "maint";
   document.body.replaceChildren(h("main", { class: "maint-page" },
-    h("p", { class: "maint-name" }, profile.name || ""),
+    h("div", { class: "maint-logo", role: "img", "aria-label": profile.name || "Logo" }),
     h("h1", {}, "Under maintenance"),
     h("p", { class: "maint-msg" }, profile.maintenance_message || "This site is being updated. Please check back soon."),
     email ? h("a", { class: "pill", href: "mailto:" + email }, email) : null));

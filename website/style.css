@@ -163,7 +163,8 @@ button.side-link { width: 100%; background: none; border: 0; font: inherit; font
 /* Mode maintenance */
 body.maint { display: grid; place-items: center; min-height: 100vh; padding: 24px; }
 .maint-page { max-width: 560px; text-align: center; display: grid; gap: 18px; justify-items: center; }
-.maint-name { color: var(--dim); font-size: .9rem; letter-spacing: .04em; }
+.maint-logo { width: 128px; height: 128px; background: var(--logo, url("logo-mark.png")) center / contain no-repeat; filter: invert(1); }
+[data-theme="light"] .maint-logo, [data-logo="color"] .maint-logo { filter: none; }
 .maint-page h1 { font-size: clamp(2rem, 6vw, 3.2rem); font-weight: 500; letter-spacing: -.03em; line-height: 1.1; }
 .maint-msg { color: var(--muted); white-space: pre-line; }
 .maint-bar {
