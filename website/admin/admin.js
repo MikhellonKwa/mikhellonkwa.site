@@ -13,6 +13,7 @@ const PROFILE_FIELDS = [
   { k: "skills", label: "Skills", type: "tags", hint: "Separate with commas." },
   { k: "links", label: "Links", type: "linklist", toggle: true, hint: "Shown in the sidebar. The icon is picked automatically from the address (LinkedIn, Instagram, GitHub, Facebook, X, YouTube, TikTok, Behance, Dribbble, Telegram, Figma, WhatsApp…). Untick “Show” to hide a link without deleting it." },
   { k: "cv_url", label: "CV file (PDF)", type: "file", accept: "application/pdf", folder: "cv", hint: "Shown as the “CV” link in the sidebar." },
+  { k: "logo_url", label: "Logo", type: "file", accept: "image/png,image/jpeg,image/webp,image/svg+xml", folder: "logo", hint: "Shown in the sidebar, the phone top bar and the browser tab. A square PNG with a transparent background looks best. Empty the box and Save to go back to the default logo." },
 ];
 
 const projectFields = research => [
@@ -579,7 +580,10 @@ async function renderProfile(body) {
   body.replaceChildren(h("p", { class: "sub" }, "Loading…"));
   const { data, error } = await sb.from("profile").select("*").eq("id", 1).maybeSingle();
   if (error) return body.replaceChildren(errBox(error));
-  body.replaceChildren(maintenanceCard(data || {}), buildForm(PROFILE_FIELDS, data || {}, async vals => {
+  // Kolom logo_url baru ada setelah SQL dijalankan; sebelum itu field-nya disembunyikan
+  // supaya "Save profile" tetap jalan.
+  const fields = PROFILE_FIELDS.filter(f => f.k !== "logo_url" || (data && "logo_url" in data));
+  body.replaceChildren(maintenanceCard(data || {}), buildForm(fields, data || {}, async vals => {
     const res = await sb.from("profile").upsert({ id: 1, ...vals, updated_at: new Date().toISOString() }).select();
     if (res.error) throw res.error;
     mustChange(res.data);

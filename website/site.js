@@ -18,7 +18,48 @@ export function profileLinks(p) {
 
 const SECTIONS = [["design", "Design", "grid"], ["research", "Research", "book"], ["photography", "Photography", "camera"], ["blog", "Blog", "pen"], ["cv", "Experience", "briefcase"]];
 
+// ---------- Logo dari admin ----------
+// Kosong → logo bawaan (logo-mark.png). Alamatnya diingat di browser supaya
+// logo lama tidak sempat berkedip saat halaman dibuka lagi.
+export function applyLogo(url) {
+  const root = document.documentElement;
+  const u = /^https?:\/\//i.test(url || "") ? url.replace(/"/g, "%22") : "";
+  try { u ? localStorage.setItem("logo", u) : localStorage.removeItem("logo"); } catch {}
+  if (!u) { root.style.removeProperty("--logo"); delete root.dataset.logo; return; }
+  root.style.setProperty("--logo", `url("${u}")`);
+  root.dataset.logo = "color";
+  document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(l => {
+    l.removeAttribute("type"); l.removeAttribute("sizes"); l.href = u;
+  });
+  // Gambar garis hitam dengan latar transparan dibalik di mode gelap (seperti logo bawaan);
+  // foto atau logo berwarna ditampilkan apa adanya.
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    try {
+      const n = 64, c = document.createElement("canvas");
+      c.width = c.height = n;
+      const g = c.getContext("2d");
+      g.drawImage(img, 0, 0, n, n);
+      const d = g.getImageData(0, 0, n, n).data;
+      let count = 0, light = 0, colored = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 128) continue;
+        count++;
+        light += (d[i] + d[i + 1] + d[i + 2]) / 3;
+        if (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 30) colored++;
+      }
+      const transparentCorner = d[3] < 128 && d[(n - 1) * 4 + 3] < 128;
+      if (count && transparentCorner && colored / count < 0.05 && light / count < 128) root.dataset.logo = "mono";
+    } catch {}
+  };
+  img.src = u;
+}
+try { applyLogo(localStorage.getItem("logo")); } catch {}
+
 export function renderSidebar(p, { base = "" } = {}) {
+  // Kolom belum ada di database → jangan sentuh logo.
+  if ("logo_url" in p) applyLogo(p.logo_url);
   const body = document.getElementById("side-body");
   if (!body) return;
   const links = profileLinks(p);

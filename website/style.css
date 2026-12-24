@@ -424,13 +424,14 @@ h3.b-heading { font-size: 1.25rem; }
 .topbar .brand { display: inline-flex; align-items: center; gap: 10px; }
 .topbar .brand::before {
   content: ""; width: 34px; height: 34px; flex-shrink: 0;
-  background: url("logo-mark.png") center / contain no-repeat;
+  background: var(--logo, url("logo-mark.png")) center / contain no-repeat;
 }
 .sidebar::after {
   content: ""; order: 1; margin: auto auto 0; width: 128px; flex: 0 1 128px; min-height: 56px;
-  background: url("logo-mark.png") center / contain no-repeat;
+  background: var(--logo, url("logo-mark.png")) center / contain no-repeat;
 }
 .side-foot { order: 2; margin-top: 0; }
 /* Dark mode (default): invert the logo; light mode keeps the original */
 .sidebar::after, .topbar .brand::before { filter: invert(1); }
 [data-theme="light"] .sidebar::after, [data-theme="light"] .topbar .brand::before { filter: none; }
+[data-logo="color"] .sidebar::after, [data-logo="color"] .topbar .brand::before { filter: none; }

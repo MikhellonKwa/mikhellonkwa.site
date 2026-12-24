@@ -12,6 +12,7 @@ export const DEMO = {
       { label: "GitHub", url: "https://github.com/MikhellonKwa" },
       { label: "Instagram", url: "https://www.instagram.com/mikhellonkwa/" },
     ],
+    logo_url: "",
     cv_url: "#cv", // contoh saja; nanti diganti PDF yang diupload dari admin
   },
   projects: [
