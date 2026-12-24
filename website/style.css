@@ -427,7 +427,7 @@ h3.b-heading { font-size: 1.25rem; }
   background: url("logo-mark.png") center / contain no-repeat;
 }
 .sidebar::after {
-  content: ""; order: 1; margin: auto; width: 128px; flex: 0 1 128px; min-height: 56px;
+  content: ""; order: 1; margin: auto auto 0; width: 128px; flex: 0 1 128px; min-height: 56px;
   background: url("logo-mark.png") center / contain no-repeat;
 }
 .side-foot { order: 2; margin-top: 0; }
